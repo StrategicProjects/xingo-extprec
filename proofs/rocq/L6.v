@@ -1,6 +1,6 @@
 (** * Lemma L6 ([e ln 2], step L6 of Algorithm L, Chapter 11.11) in binary64
 
-    Statement ([lemma_L6]). For an integer [e] with [1 <= |e| <= 2047] and
+    Statement ([lemma_L6], and [lemma_L6_ln2] for [ln 2]). For an integer [e] with [1 <= |e| <= 2047] and
     any real [L] with [|A + B + C - L| <= 2^-157], where [A], [B], [C] are
     the three binary64 parts [LN2_SPLIT] of [ln 2] in [src/elementary/
     tables.rs], the computation of [e_ln2] in [src/elementary.rs]
@@ -11,12 +11,9 @@
     satisfies [|s + v - e L| <= (1 + 2^-40) u² |e L|] (the bound of Lemma
     L6), with [a], [q], the Fast2Sum and the final 2Sum exact.
 
-    What is not proved here: that [L = ln 2] satisfies the hypothesis, i.e.
-    [|A + B + C - ln 2| <= 2^-157]. That needs a certified evaluation of
-    [ln 2] (Coq Interval); it is checked numerically (the difference is
-    about [2^-157.3], in [mutants/counterexamples.py]) but not proved by
-    the machine. So Lemma L6 is machine-checked for every [L] in that
-    interval, and its application to [ln 2] rests on that numerical check.
+    [lemma_L6_ln2] instantiates [L = ln 2]: [ln2_split] proves
+    [|A + B + C - ln 2| <= 2^-157] with the [interval] tactic of Coq
+    Interval (the gap is about [2^-157.3]).
 
     Method: Rocq + Flocq, relative error bounds of each rounding (or
     exactness of a sum of binary64 numbers below [2^-1022]). *)
@@ -24,6 +21,7 @@
 From Stdlib Require Import Reals Psatz ZArith.
 From Flocq Require Import Core Relative Mult_error Pff2Flocq.
 From XP Require Import Model M3 Lemmas.
+From Interval Require Import Tactic.
 
 Open Scope R_scope.
 
@@ -240,5 +238,27 @@ rewrite (Rplus_comm y x) in T. fold s a1 b1 da db in T.
 rewrite (Rplus_comm db da) in T. exact T.
 Qed.
 
-Print Assumptions lemma_L6.
+(** The three parts of [LN2_SPLIT] are within [2^-157] of [ln 2]: a
+    certified evaluation by Coq Interval. *)
+Lemma ln2_split : Rabs (A + B + C - ln 2) <= pow2 (-157).
+Proof.
+unfold A, B, C.
+replace (pow2 (-42)) with (/ 4398046511104) by reflexivity.
+replace (pow2 (-93)) with (/ 9903520314283042199192993792) by reflexivity.
+replace (pow2 (-155)) with (/ 45671926166590716193865151022383844364247891968) by reflexivity.
+replace (pow2 (-157)) with (/ 182687704666362864775460604089535377456991567872) by reflexivity.
+interval with (i_prec 300).
+Qed.
+
+(** Lemma L6, for [e ln 2]. *)
+Theorem lemma_L6_ln2 : forall (e : Z),
+  (1 <= Z.abs e <= 2047)%Z ->
+  let '(a, p, q, s, t, ec, w, v) := l6_steps (IZR e) in
+  a = IZR e * A /\ q = IZR e * B - p /\ s + t = a + p /\
+  Rabs (s + v - IZR e * ln 2) <= L6_K * pow2 (-106) * Rabs (IZR e * ln 2).
+Proof.
+intros e He. exact (lemma_L6 e (ln 2) He ln2_split).
+Qed.
+
+Print Assumptions lemma_L6_ln2.
 Print Assumptions from_sum_exact.

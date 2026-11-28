@@ -35,6 +35,10 @@ env:
   ROCQ_VERSION: 9.2.0
   FLOCQ_VERSION: 4.2.2
   COQ_GAPPA_VERSION: 1.11.0
+  COQ_INTERVAL_VERSION: 4.11.5
+  COQUELICOT_VERSION: 3.4.5
+  MATHCOMP_VERSION: 2.6.0
+  BIGNUMS_VERSION: 9.0.0+rocq9.2
   GAPPA_VERSION: 1.8.3
   GAPPA_SHA256: 9b3e14e95a5b6aa0ee909b1d1e5c1fac04042024f29b66377cfb9e1923b25f5c
   OPAMROOT: /home/runner/.opam
@@ -66,7 +70,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /home/runner/.opam
-          key: proofs-opam-ubuntu-24.04-ocaml${{ env.OCAML_VERSION }}-rocq${{ env.ROCQ_VERSION }}-flocq${{ env.FLOCQ_VERSION }}-coqgappa${{ env.COQ_GAPPA_VERSION }}-gappa${{ env.GAPPA_VERSION }}-v1
+          key: proofs-opam-ubuntu-24.04-ocaml${{ env.OCAML_VERSION }}-rocq${{ env.ROCQ_VERSION }}-flocq${{ env.FLOCQ_VERSION }}-coqgappa${{ env.COQ_GAPPA_VERSION }}-interval${{ env.COQ_INTERVAL_VERSION }}-gappa${{ env.GAPPA_VERSION }}-v1
       # The macOS workaround of proofs/README.md (OCaml configured without
       # pipe2/dup3) is not needed on Linux, where glibc provides both.
       - name: Build the tools (cache miss only)
@@ -78,6 +82,12 @@ jobs:
           opam install --switch=xingo-proofs -j 4 \
             "rocq-core.$ROCQ_VERSION" "rocq-stdlib.$ROCQ_VERSION" \
             "coq-flocq.$FLOCQ_VERSION" "coq-gappa.$COQ_GAPPA_VERSION"
+          # Coq Interval with Rocq pinned in the same command (MathComp 2.6
+          # would otherwise move Rocq to a newer version and break coq-gappa).
+          opam install --switch=xingo-proofs -j 4 \
+            "rocq-core.$ROCQ_VERSION" "coq-interval.$COQ_INTERVAL_VERSION" \
+            "coq-coquelicot.$COQUELICOT_VERSION" "coq-mathcomp-ssreflect.$MATHCOMP_VERSION" \
+            "coq-bignums.$BIGNUMS_VERSION"
           # Gappa: the opam package stops at 1.6.0; build the release
           # tarball, checked by its SHA-256, into the switch.
           cd "$RUNNER_TEMP"
@@ -92,7 +102,7 @@ jobs:
         run: |
           opam exec --switch=xingo-proofs -- gappa --version
           opam exec --switch=xingo-proofs -- rocq --version
-          opam list --switch=xingo-proofs --installed rocq-core coq-flocq coq-gappa
+          opam list --switch=xingo-proofs --installed rocq-core coq-flocq coq-gappa coq-interval
           python3 --version
       - name: Recheck the proofs (proofs/check.sh)
         run: sh proofs/check.sh

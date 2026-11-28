@@ -27,7 +27,9 @@ root cached): on pushes and pull requests that touch `proofs/`,
 `src/dd.rs`, `src/eft.rs` or `src/kernels.rs`, weekly, and on demand.
 
 Tools: Gappa 1.8.3, Rocq 9.2.0, Flocq 4.2.2, the Gappa support library for
-Rocq (`coq-gappa`) 1.11.0, and Python >= 3.13 (`math.fma`) for the
+Rocq (`coq-gappa`) 1.11.0, Coq Interval (`coq-interval`) 4.11.5 with its
+dependencies Coquelicot 3.4.5, MathComp 2.6.0 and Bignums 9.0.0+rocq9.2, and
+Python >= 3.13 (`math.fma`) for the
 counterexamples (that step is skipped without it). `check.sh` uses `gappa` and
 `rocq` from `PATH`, or else the opam switch named by `XINGO_PROOFS_SWITCH`
 (default `xingo-proofs`):
@@ -37,6 +39,10 @@ opam switch create xingo-proofs ocaml-base-compiler.5.2.1
 opam repo add rocq-released https://rocq-prover.org/opam/released
 opam install --switch=xingo-proofs rocq-core.9.2.0 rocq-stdlib.9.2.0 \
   coq-flocq.4.2.2 coq-gappa.1.11.0
+# Coq Interval: keep rocq-core.9.2.0 in the same command, or opam moves Rocq
+# to a newer version (MathComp 2.6 allows it) and coq-gappa 1.11.0 breaks.
+opam install --switch=xingo-proofs rocq-core.9.2.0 coq-interval.4.11.5 \
+  coq-coquelicot.3.4.5 coq-mathcomp-ssreflect.2.6.0 coq-bignums.9.0.0+rocq9.2
 # Gappa 1.8.3 is newer than the opam package (1.6.0): build it from
 # https://gappa.gitlabpages.inria.fr/releases/gappa-1.8.3.tar.gz
 # (./configure --prefix=$(opam var --switch=xingo-proofs prefix); ./remake; ./remake install)
@@ -62,7 +68,7 @@ operation returns exactly the rounded value of the model.
 | `dd / f64`, Algorithm D1 (11.2), `3u²` | `rocq/D1.v` | `\|z_h + z_l − x/y\| ≤ 3·2⁻¹⁰⁶ \|x/y\|`; `π_ℓ`, `δ_h`, `δ'` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | as for M1 |
 | `√dd`, Algorithm R (11.2), `25/8 u²` | `rocq/R.v`, `gappa/r_*.g` | `\|z_h + z_l − √x\| ≤ (25/8)·2⁻¹⁰⁶ √x`; `ρ₁`, `2 s_h` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | `x_h`, `x_l` binary64, `x_h = RN(x_h + x_l)`, `2⁻⁴⁸⁰ ≤ x_h ≤ 2⁴⁸⁰` |
 | Lemma S (11.11, (C5)): a tiny addend to a dd | `rocq/S.v` | A1 with `\|b\| ≤ 2⁻¹⁰u\|a_h\|` returns `s_h = a_h`, `s_ℓ = b` and `\|z_h + z_l − (a + b)\| ≤ u²\|a_h\|(1 + 2⁻⁹)` | `a_h`, `a_ℓ`, `b` binary64, `a_h = RN(a_h + a_ℓ)`; no lower bound on `a_h`; overflow excluded (every value is at most `2\|a_h\|`) |
-| Lemma L6 (11.11): `e ln 2` — **arithmetic only** | `rocq/L6.v` | for every real `L` with `\|A + B + C − L\| ≤ 2⁻¹⁵⁷`: `\|s + v − e L\| ≤ (1 + 2⁻⁴⁰)u²\|e L\|`; `a`, `q`, the Fast2Sum and the final 2Sum exact | `e` integer, `1 ≤ \|e\| ≤ 2047`; binary64. **Not proved:** that `ln 2` is such an `L` (checked numerically only; needs Coq Interval, pending) |
+| Lemma L6 (11.11): `e ln 2` | `rocq/L6.v` | `\|s + v − e ln 2\| ≤ (1 + 2⁻⁴⁰)u²\|e ln 2\|` (`lemma_L6_ln2`); `a`, `q`, the Fast2Sum and the final 2Sum exact; `\|A + B + C − ln 2\| ≤ 2⁻¹⁵⁷` by Coq Interval (`ln2_split`); the arithmetic holds for any `L` within `2⁻¹⁵⁷` of `A + B + C` (`lemma_L6`) | `e` integer, `1 ≤ \|e\| ≤ 2047`; binary64 |
 | `dot2_err`, step C5 (11.5) | `rocq/C5.v` | `(n + 3)u / (1 − (2n + 5)u) · e + nη/2 ≤ β` for the `β` computed by `result_with_bound`; `a`, `1 − 2a`, `δ` exact or bounded by `2⁵²` | `n` integer, `1 ≤ n`, `n + 3 < 2⁵²`; `e` real, `e ≥ 0` |
 
 Notes.
@@ -107,15 +113,10 @@ is a case of each proof), rechecked by `check.sh` with mutations. What they
 do not cover: A1, A2, M2 and D2 rest on the proofs of Muller & Rideau in the
 unlimited-exponent model only.
 
-**Lemma L6 is not machine-checked as a statement about `ln 2`.** Its
-arithmetic is: the theorem holds for any real `L` within `2⁻¹⁵⁷` of
-`A + B + C`. The remaining step, `|A + B + C − ln 2| ≤ 2⁻¹⁵⁷`, needs a
-certified bound on `ln 2` (Coq Interval, `coq-interval` 4.11.5), which could
-not be installed because its distribution server
-(`coqinterval.gitlabpages.inria.fr`) answered HTTP 503; it is checked
-numerically in `mutants/counterexamples.py` (the gap is about `2⁻¹⁵⁷·³`).
-The same tool is needed for the Taylor remainders and the table entries of
-Chapter 11.11, which are not started.
+**Lemma L6** is proved in two parts: the arithmetic of `e_ln2` for any real
+`L` within `2⁻¹⁵⁷` of `A + B + C` (Rocq + Flocq), and `|A + B + C − ln 2| ≤
+2⁻¹⁵⁷` (`ln2_split`, the `interval` tactic of Coq Interval at 300 bits; the
+gap is about `2⁻¹⁵⁷·³`).
 
 ## How the proofs are built
 
@@ -187,8 +188,10 @@ suits Rocq better than interval reasoning).
 
 ## Trust base and correspondence with the code
 
-Trusted: the Rocq kernel, the axioms of Rocq's real numbers (plus classical
-logic), Flocq's definition of rounding and the Gappa support library's
+Trusted: the Rocq kernel (with its virtual machine and its primitive 63-bit
+integers, whose specifications `PrimInt63.*`/`Uint63Axioms.*` appear among
+the assumptions of `L6.v` because Coq Interval computes with them), the
+axioms of Rocq's real numbers (plus classical logic), Flocq's definition of rounding and the Gappa support library's
 definitions. The Gappa binary is not trusted: its certificates are checked.
 
 The proofs are about the algorithms **as transcribed** in `m3_steps`,
@@ -215,6 +218,7 @@ tests of the crate remain the bridge between the code and the model.
 | `s-no-al` | step 2 of A1 without `a_ℓ` | Rocq (the proof script no longer applies) | error `≈ 9·10¹⁵ u²\|a_h\|` |
 | `l6-bound-quarter` | L6 claims `u²\|e L\|/4` (`L6_K = 1/4`) | Rocq (needs `L6_K ≥ 1 + 2⁻⁴⁰`) | `e = 1523`: `0.48u²` (numerical, 120 digits of `ln 2`) |
 | `l6-no-q` | L6 without the 2Prod error `q` | Rocq (the proof script no longer applies) | `e = 544`: `695u²` (numerical) |
+| `ln2-158` | `\|A + B + C − ln 2\| ≤ 2⁻¹⁵⁸` (false: the gap is `2⁻¹⁵⁷·³`) | Rocq (Coq Interval cannot prove it) | the gap itself (numerical, 120 digits) |
 | `c5-inflate-1` | `INFLATE = 1` | Rocq (needs `INFLATE ≥ 1 + 8u`) | `n = 527222` |
 | `c5-underflow-0` | `UNDERFLOW = 0` | Rocq (needs `UNDERFLOW ≥ 3η/u`) | `n = 1`, `e = 0` |
 | `c5-terms-n+2` | `a = (n + 2)u` | Rocq (the proof script no longer applies) | `n = 1`, `e = 1` |

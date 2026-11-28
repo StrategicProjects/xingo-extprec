@@ -4,7 +4,7 @@
 #   1. Gappa proves the scaled cases of Algorithms M3 and R, writing Rocq
 #      certificates; Rocq checks them.
 #   2. Rocq checks Model.v, M3.v, M1.v, D1.v, R.v, S.v and L6.v (binary64
-#      theorems for M3, M1, D1, R, Lemma S and, for an abstract L, Lemma L6)
+#      theorems for M3, M1, D1, R, Lemmas S and L6)
 #      and C5.v (the bound of step C5 of dot2_err), and that the theorems depend on no
 #      assumption besides the standard axioms of Rocq's real numbers.
 #   3. Every mutant (a wrong constant or a wrong step) must be REJECTED.
@@ -61,7 +61,11 @@ for v in Model M3 Lemmas M1 D1 R S L6 C5; do
   if compile "$build" "$v.v" > "$build/$v.log" 2>&1; then
     extra=""
     for a in $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_.]*\) :.*/\1/p' "$build/$v.log"); do
-      case " $allowed " in *" $a "*) ;; *) extra="$extra $a" ;; esac
+      case " $allowed " in *" $a "*) ;; *)
+        # The specifications of the primitive 63-bit integers of the Rocq
+        # kernel, which Coq Interval computes with (L6.v).
+        case "$a" in PrimInt63.*|Uint63Axioms.*) ;; *) extra="$extra $a" ;; esac ;;
+      esac
     done
     if [ -z "$extra" ]; then ok "rocq/$v.v"; else bad "rocq/$v.v depends on:$extra"; fi
   else
@@ -84,6 +88,7 @@ s-bound-half|rocq/S.v|s/^Definition S_K := 1 + pow2 (-9)\./Definition S_K := \/ 
 s-no-al|rocq/S.v|s/let v := RN (al + sl) in/let v := RN sl in/g|Lemma S, step 2 of A1: v = RN(s_l), the low part a_l dropped
 l6-bound-quarter|rocq/L6.v|s/^Definition L6_K := 1 + pow2 (-40)\./Definition L6_K := \/ 4./|Lemma L6: claims a quarter of u^2 |e L| instead of (1 + 2^-40) u^2 |e L|
 l6-no-q|rocq/L6.v|s/let w := RN (q + ec) in/let w := RN ec in/g|Lemma L6: q (the 2Prod error of e B) dropped from v
+ln2-158|rocq/L6.v|s/^Lemma ln2_split : Rabs (A + B + C - ln 2) <= pow2 (-157)\./Lemma ln2_split : Rabs (A + B + C - ln 2) <= pow2 (-158)./;s/replace (pow2 (-157)) with (\/ 182687704666362864775460604089535377456991567872)/replace (pow2 (-158)) with (\/ 365375409332725729550921208179070754913983135744)/|L6: |A + B + C - ln 2| <= 2^-158 (false), Coq Interval must fail
 c5-inflate-1|rocq/C5.v|s/^Definition INFLATE := 1 + pow2 (-50)\./Definition INFLATE := 1./|C5: INFLATE = 1 instead of 1 + 8u
 c5-underflow-0|rocq/C5.v|s/^Definition UNDERFLOW := 6 \* pow2 (-1022)\./Definition UNDERFLOW := 0./|C5: UNDERFLOW = 0 instead of 3 eta / u
 c5-terms-n+2|rocq/C5.v|s/let terms := RN (IZR (n + 3)) in/let terms := RN (IZR (n + 2)) in/|C5: a = (n + 2)u instead of (n + 3)u'

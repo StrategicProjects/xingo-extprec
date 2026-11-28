@@ -169,9 +169,9 @@ report("s-no-al", r > 1 + Q(2) ** -9, f"same input: {float(r):.3e} u^2 |a_h|")
 
 
 # --- Lemma L6 (e ln 2), Chapter 11.11 -----------------------------------------
-# Not exact rationals: ln 2 is evaluated with 120 decimal digits. The bound
-# |A + B + C - ln 2| <= 2^-157 that the Rocq proof (rocq/L6.v) takes as a
-# hypothesis is also only checked here, numerically.
+# Not exact rationals: ln 2 is evaluated with 120 decimal digits (the bound
+# |A + B + C - ln 2| <= 2^-157 itself is proved in rocq/L6.v by Coq Interval;
+# the check below only confirms it and refutes the mutant ln2-158).
 from decimal import Decimal, getcontext
 
 getcontext().prec = 120
@@ -203,7 +203,8 @@ def l6_err(e, keep_q=True):
 
 
 d = abs(dec(Q(LA) + Q(LB) + Q(LC)) - LN2)
-report("L6 hypothesis (numerical)", d <= dec(Q(2) ** -157), f"|A + B + C - ln 2| = {float(d):.3e} <= 2^-157")
+report("L6 ln 2 split (numerical)", d <= dec(Q(2) ** -157), f"|A + B + C - ln 2| = {float(d):.3e} <= 2^-157")
+report("ln2-158 (numerical)", d > dec(Q(2) ** -158), "the gap exceeds 2^-158")
 r = l6_err(1523)
 report("L6 original (numerical)", r <= 1 + dec(Q(2) ** -40), f"e = 1523: error {float(r):.4f} u^2 |e ln 2|")
 report("l6-bound-quarter (numerical)", r > Decimal(1) / 4, "same e: error > u^2 |e ln 2| / 4")
