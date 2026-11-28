@@ -112,7 +112,7 @@
 //! |---|---|---|---|---|
 //! | `dd + f64` | A1 | `2u²/(1 − 2u) < 2u² + 5u³` | JMP §3 (DWPlusFP) | 10 |
 //! | `dd + dd` | A2 | `3u²/(1 − 4u) < 3u² + 13u³` | JMP Thm 3.1 | 20 |
-//! | `dd · f64` | M1 | `2u²` | JMP (DWTimesFP3; machine-checked: `2u²(1 + 2⁻³⁷)`, below) | 6 |
+//! | `dd · f64` | M1 | `2u²` | JMP (DWTimesFP3; machine-checked, below) | 6 |
 //! | `dd · dd` | M2 | `4u²` | MR (JMP proved `5u²`) | 9 |
 //! | `dd²` | M3 | `3u²` | Hubrecht & Melquiond 2026, §IV-B (binary64; machine-checked, below) | 6 |
 //! | `dd / f64` | D1 | `3u²` | JMP (DWDivFP3; machine-checked, below) | 10 |
@@ -159,17 +159,13 @@
 //! and D1, nonzero in `[2⁻⁴⁸⁰, 2⁴⁸⁰]`, `x_h > 0` for R, `x` normalized),
 //! Rocq with Flocq checks: the relative error of M3 is at most `3u²`, that
 //! of D1 at most `3u²`, that of R at most `(25/8) u²`, and that of M1 at
-//! most `2u²(1 + 2⁻³⁷)`; the `2Prod` error terms, the remainders `δ′` of D1
+//! most `2u²` (the constants of the table); the `2Prod` error terms, the remainders `δ′` of D1
 //! and `ρ₁` of R and the final Fast2Sum are exact, the result is
 //! normalized, and no intermediate result exceeds `2⁹⁶⁵`. The underflow of
 //! the low-order steps (step 2 of M3 and M1; `δ` and `t_ℓ` of D1; `s_ℓ` of
 //! R, which can also be subnormal in the safe range) is covered by the
 //! proofs. The constant of R is nearly attained: a targeted search finds an
-//! error of `3,11 u²`. For M1 the machine-checked
-//! constant is slightly above the `2u²` of JMP that the table and
-//! [`DoubleDouble::ERROR_BOUNDS`] state: the proof does not yet reach the
-//! exact value (the tool's bound converges to `2u²` without closing it;
-//! largest error observed: `1,55 u²`), and closing it is in progress. The
+//! error of `3,11 u²`. The
 //! statements are about the algorithms as transcribed in the proofs; the
 //! correspondence with this code is by review and by the exact tests.
 //!
@@ -451,7 +447,7 @@ impl DoubleDouble {
     /// |---|---|---|
     /// | `dd + f64` | `2u²/(1 − 2u)` | `2 + 2⁻⁵⁰` (the expression rounded up) |
     /// | `dd + dd` | `3u²/(1 − 4u)` | `3 + 2⁻⁴⁹` (rounded up) |
-    /// | `dd · f64` | `2u²` (machine-checked: `2u²(1 + 2⁻³⁷)`; see the chapter) | `2` (exact) |
+    /// | `dd · f64` | `2u²` | `2` (exact) |
     /// | `dd · dd` | `4u²` | `4` (exact) |
     /// | `dd²` | `3u²` | `3` (exact) |
     /// | `dd / f64` | `3u²` | `3` (exact) |

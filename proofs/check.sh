@@ -1,7 +1,7 @@
 #!/bin/sh
 # Recheck the machine-checked proofs of xingo-extprec (see README.md).
 #
-#   1. Gappa proves the scaled cases of Algorithms M3, M1 and R, writing Rocq
+#   1. Gappa proves the scaled cases of Algorithms M3 and R, writing Rocq
 #      certificates; Rocq checks them.
 #   2. Rocq checks Model.v, M3.v, M1.v, D1.v and R.v (binary64 theorems for
 #      M3, M1, D1 and R)
@@ -47,7 +47,7 @@ gappa_cert() { # gappa_cert <dir> <name> <script.g>: certificate + check
 }
 
 echo "== proofs"
-for g in m3_normal m3_underflow m1_normal m1_underflow r_normal_normal r_exact_normal r_normal_underflow r_exact_underflow; do
+for g in m3_normal m3_underflow r_normal_normal r_exact_normal r_normal_underflow r_exact_underflow; do
   if gappa_cert "$build" "$g" "$here/gappa/$g.g"; then
     ok "gappa/$g.g (Gappa proof, certificate checked by Rocq)"
   else
@@ -57,7 +57,7 @@ done
 
 cp "$here"/rocq/*.v "$build/"
 allowed='ClassicalDedekindReals.sig_not_dec ClassicalDedekindReals.sig_forall_dec FunctionalExtensionality.functional_extensionality_dep Classical_Prop.classic classic'
-for v in Model M3 M1 D1 R C5; do
+for v in Model M3 Lemmas M1 D1 R C5; do
   if compile "$build" "$v.v" > "$build/$v.log" 2>&1; then
     extra=""
     for a in $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_.]*\) :.*/\1/p' "$build/$v.log"); do
@@ -74,8 +74,8 @@ echo "== mutants (each must be rejected)"
 mutants='m3-bound-2.5u2|gappa/m3_normal.g|s/\[-3b-106,3b-106\]/[-5b-107,5b-107]/|M3: claims 2.5u^2 instead of 3u^2
 m3-no-factor-2|gappa/m3_normal.g|s/^v   = 2 \* m \* ml + cl1;/v   = m * ml + cl1;/;s/^ch + c - mx \* mx -> - (ml \* ml) + (c - v);/ch + c - mx * mx -> - (ml * ml) - m * ml + (c - v);/|M3 step 2: c = RN(x_h x_l + c_l1), the factor 2 dropped (hint adjusted to stay true)
 m3-no-factor-2-stale-hint|gappa/m3_normal.g|s/^v   = 2 \* m \* ml + cl1;/v   = m * ml + cl1;/|M3 step 2 without the factor 2, hint left as is (now false): Gappa assumes hints, the Rocq side must refute
-m1-bound-1.5u2|gappa/m1_normal.g|s/\[-0x2.000000001p-106,0x2.000000001p-106\]/[-0x1.8p-106,0x1.8p-106]/|M1: claims 1.5u^2 instead of 2u^2 (1 + 2^-37)
-m1-no-cl1|gappa/m1_normal.g|s/^v   = cl1 + ml \* my;/v   = ml * my;/;s/^ch + c - mx \* my -> c - v;/ch + c - mx * my -> (c - v) - cl1;/|M1 step 2: c_l3 = RN(x_l y), the error term c_l1 of 2Prod dropped (hint adjusted)
+m1-bound-1.5u2|rocq/M1.v|s/^Definition M1_K := 2\./Definition M1_K := 3 \/ 2./|M1: claims 1.5u^2 instead of 2u^2
+m1-no-cl1|rocq/M1.v|s/let c := RN (xl \* y + cl1) in/let c := RN (xl * y) in/g|M1 step 2: c_l3 = RN(x_l y), the error term c_l1 of 2Prod dropped
 r-bound-3u2|gappa/r_normal_normal.g|s/\[-0x3.2p-106,0x3.2p-106\]/[-0x3p-106,0x3p-106]/|R: claims 3u^2 instead of 25/8 u^2
 r-no-xl|gappa/r_normal_normal.g|s/^r2  = rnd(ml + r1); /r2  = rnd(r1);      /|R step 2: rho2 = RN(rho1), the low part x_l of the operand dropped
 d1-bound-2.5u2|rocq/D1.v|s/^Definition D1_K := 3\./Definition D1_K := 5 \/ 2./|D1: claims 2.5u^2 instead of 3u^2
@@ -105,9 +105,9 @@ echo "$mutants" | while IFS='|' read -r name file expr what; do
           case "$(basename "$f")" in "$cert.v"|"${cert}_unfold.v") ;; *) cp "$f" "$mdir/" ;; esac
         done
         for f in "$build"/*.vo; do
-          case "$(basename "$f")" in "$cert.vo"|"${cert}_unfold.vo"|M3.vo|M1.vo|R.vo) ;; *) cp "$f" "$mdir/" ;; esac
+          case "$(basename "$f")" in "$cert.vo"|"${cert}_unfold.vo"|M3.vo|R.vo) ;; *) cp "$f" "$mdir/" ;; esac
         done
-        glue=M3.v; case "$cert" in m1_*) glue=M1.v ;; r_*) glue=R.v ;; esac
+        glue=M3.v; case "$cert" in r_*) glue=R.v ;; esac
         if gappa_cert "$mdir" "$cert" "$mdir/$base" && compile "$mdir" "$glue" > "$mdir/glue.log" 2>&1; then
           echo "  FAIL  $name ACCEPTED ($what)"; echo x >> "$build/mutant-failures"
         else

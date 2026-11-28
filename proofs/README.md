@@ -58,18 +58,15 @@ operation returns exactly the rounded value of the model.
 | Bound (chapter) | File | Statement proved | Hypotheses |
 |---|---|---|---|
 | `dd²`, Algorithm M3 (11.2), `3u²` | `rocq/M3.v`, `gappa/m3_*.g` | `\|z_h + z_l − x²\| ≤ 3·2⁻¹⁰⁶ x²`; the 2Prod error term, `2 x_h` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | `x_h`, `x_l` binary64, `x_h = RN(x_h + x_l)`, `2⁻⁴⁸⁰ ≤ \|x_h\| ≤ 2⁴⁸⁰` |
-| `dd · f64`, Algorithm M1 (11.2) | `rocq/M1.v`, `gappa/m1_*.g` | `\|z_h + z_l − x y\| ≤ 2u²(1 + 2⁻³⁷)\|x y\|`; exactness and magnitudes as for M3 | as for M3, and `y` binary64 with `2⁻⁴⁸⁰ ≤ \|y\| ≤ 2⁴⁸⁰` |
+| `dd · f64`, Algorithm M1 (11.2), `2u²` | `rocq/M1.v` | `\|z_h + z_l − x y\| ≤ 2·2⁻¹⁰⁶\|x y\|`; exactness and magnitudes as for M3 | as for M3, and `y` binary64 with `2⁻⁴⁸⁰ ≤ \|y\| ≤ 2⁴⁸⁰` |
 | `dd / f64`, Algorithm D1 (11.2), `3u²` | `rocq/D1.v` | `\|z_h + z_l − x/y\| ≤ 3·2⁻¹⁰⁶ \|x/y\|`; `π_ℓ`, `δ_h`, `δ'` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | as for M1 |
 | `√dd`, Algorithm R (11.2), `25/8 u²` | `rocq/R.v`, `gappa/r_*.g` | `\|z_h + z_l − √x\| ≤ (25/8)·2⁻¹⁰⁶ √x`; `ρ₁`, `2 s_h` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | `x_h`, `x_l` binary64, `x_h = RN(x_h + x_l)`, `2⁻⁴⁸⁰ ≤ x_h ≤ 2⁴⁸⁰` |
 | `dot2_err`, step C5 (11.5) | `rocq/C5.v` | `(n + 3)u / (1 − (2n + 5)u) · e + nη/2 ≤ β` for the `β` computed by `result_with_bound`; `a`, `1 − 2a`, `δ` exact or bounded by `2⁵²` | `n` integer, `1 ≤ n`, `n + 3 < 2⁵²`; `e` real, `e ≥ 0` |
 
 Notes.
 
-* **M1 is not proved with the constant of `ERROR_BOUNDS`.** The table of
-  Chapter 11.2 states `2u²` (Joldes, Muller & Popescu). Gappa 1.8.3 reaches
-  `2u²(1 + 2⁻³⁷)` with the hints tried, not `2u²`. This is a limit of the
-  proof, not a counterexample: the largest error found by search is
-  `1.55u²`.
+* **M1** was first proved with Gappa only as `2u²(1 + 2⁻³⁷)`; the exact
+  `2u²` is proved in Rocq (`m1_core`, below).
 * **C5, overflow.** If `RN(δ e)`, the sum or the product overflows, IEEE 754
   returns `+∞` and `β = +∞`, so the bound holds; that step is argued on paper,
   not in Rocq.
@@ -86,12 +83,15 @@ an unbounded exponent (`float<53,ne>`), in two cases: step 2 (the FMA that
 forms the low part) does not underflow (`*_normal.g`), or it does
 (`*_underflow.g`, where the rounding error is absolute, at most `2⁻¹⁰⁷⁵`,
 that is `2⁻¹¹⁵` after scaling). Gappa writes a certificate in Rocq; Rocq
-checks it. The files `rocq/M*.v` then reduce the binary64 statement over the
+checks it. The file `rocq/M3.v` then reduces the binary64 statement over the
 whole safe range to these two cases: they scale the operands by powers of two
 (rounding to 53 bits commutes with that), prove that every other rounding is
 of a normal number, take the exactness of the 2Prod error term from Flocq
 (`mult_error_FLT`) and that of the Fast2Sum from Flocq (`Fast2Sum_correct`).
-`tools/mkunfold.sh` generates, for each certificate, the tactic that unfolds
+`rocq/Lemmas.v` holds the facts shared by M1, D1 and R (error bounds below a
+power of two, the binary64 grid near 1, Sterbenz for either sign, exact small
+differences, the scaling of a rounding with underflow, the scaling of an
+operand to one binade). `tools/mkunfold.sh` generates, for each certificate, the tactic that unfolds
 its definitions (their names depend on the Gappa version).
 
 Gappa's rewriting hints (`a -> b;`) are **hypotheses** of its certificates
@@ -109,6 +109,16 @@ underflowing. `ρ₁ = x_h − s_h²` is exact by Flocq's `sqrt_error_FLX_N`, an
 below `2⁻¹⁰²²` it is `0`, since it is a multiple of `2⁻¹⁰⁴` after scaling.
 The constant `25/8` is nearly attained: a targeted search finds `3.11u²`
 (`mutants/counterexamples.py`).
+
+M1 is proved in Rocq + Flocq (`m1_core`): scaled to `1 ≤ |m| < 2`,
+`1 ≤ |y| ≤ 2`, the error is the rounding error `e` of step 2, of
+`v = c_l1 + x_l y`, and `P = |m y| ∈ [1, 4)`. If `P ≥ 2`, `|v| ≤ 4u` gives
+`|e| ≤ 2u²` and `|x y| ≥ 1`. If `P < 2` and `|v| ≤ 2u`, `|e| ≤ u²`. If
+`P < 2` and `|v| > 2u`, `|e| ≤ 2u²` suffices when `|x y| ≥ 1`; otherwise
+`P < 1/(1 − u)`, `v` lies within `u(P − 1) < u²P` of the binary64 number
+`±2u`, and rounding to nearest is at least that close. Gappa reached only
+`2u²(1 + 2⁻³⁷)` here because it bounds the rounding error by the half-ulp
+alone, without the nearest representable number.
 
 D1 is proved in Rocq + Flocq without Gappa: with the tools' hints and
 dichotomies Gappa 1.8.3 stalls near `4.3u²`, because the bound `3u²` rests on
@@ -154,8 +164,8 @@ tests of the crate remain the bridge between the code and the model.
 | `m3-bound-2.5u2` | M3 claims `2.5u²` | Gappa | error `2.90u²` |
 | `m3-no-factor-2` | step 2 of M3 without the factor 2 (hint kept true) | Gappa | error `≈ 9·10¹⁵ u²` |
 | `m3-no-factor-2-stale-hint` | same, hint left false | Rocq (`ring` on the hint) | same |
-| `m1-bound-1.5u2` | M1 claims `1.5u²` | Gappa | error `1.55u²` |
-| `m1-no-cl1` | step 2 of M1 without the 2Prod error term | Gappa | error `≈ 7·10¹⁵ u²` |
+| `m1-bound-1.5u2` | M1 claims `1.5u²` (`M1_K = 3/2`) | Rocq (needs `M1_K ≥ 2`) | error `1.55u²` |
+| `m1-no-cl1` | step 2 of M1 without the 2Prod error term | Rocq (the proof script no longer applies) | error `≈ 7·10¹⁵ u²` |
 | `r-bound-3u2` | R claims `3u²` | Gappa | error `3.11u²` |
 | `r-no-xl` | step 2 of R without `x_l` | Gappa | error `≈ 4.5·10¹⁵ u²` |
 | `d1-bound-2.5u2` | D1 claims `2.5u²` (`D1_K = 5/2`) | Rocq (needs `D1_K ≥ 3`) | error `2.69u²` |

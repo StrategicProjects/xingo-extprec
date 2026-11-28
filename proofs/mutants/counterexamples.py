@@ -73,10 +73,10 @@ xl = float.fromhex("-0x1.ed2e01a3c6a1ep-54")
 y = float.fromhex("0x1.13e0fe19e6ba3p+0")
 assert xh + xl == xh
 r = m1_relerr(xh, xl, y)
-report("M1 original", r <= 2 * (1 + Q(2) ** -37), f"relative error {float(r):.4f} u^2 <= 2u^2 (1 + 2^-37)")
+report("M1 original", r <= 2, f"relative error {float(r):.4f} u^2 <= 2 u^2")
 report("m1-bound-1.5u2", r > Q(3, 2), f"same input: {float(r):.4f} u^2 > 1.5 u^2")
 r = m1_relerr(xh, xl, y, keep_cl1=False)
-report("m1-no-cl1", r > 2 * (1 + Q(2) ** -37), f"same input: {float(r):.3e} u^2")
+report("m1-no-cl1", r > 2, f"same input: {float(r):.3e} u^2")
 
 
 # --- Algorithm D1 (dd divided by f64), src/dd.rs ------------------------------

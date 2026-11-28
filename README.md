@@ -211,7 +211,7 @@ arithmetic.
 |---|---|---|---|
 | `dd + f64` | DWPlusFP | `2u²/(1 − 2u)` | Joldes, Muller & Popescu 2017 |
 | `dd + dd` | AccurateDWPlusDW | `3u²/(1 − 4u)` | Joldes, Muller & Popescu 2017 |
-| `dd · f64` | DWTimesFP3 | `2u²` | Joldes, Muller & Popescu 2017 (machine-checked here: `2u²(1 + 2⁻³⁷)`) |
+| `dd · f64` | DWTimesFP3 | `2u²` | Joldes, Muller & Popescu 2017 (machine-checked here on the safe range) |
 | `dd · dd` | DWTimesDW3 | `4u²` | Muller & Rideau 2022 (Coq) |
 | `dd²` | DWPow2 | `3u²` | Hubrecht & Melquiond 2026 (Gappa, binary64); machine-checked here on the safe range |
 | `dd / f64` | DWDivFP3 | `3u²` | Joldes, Muller & Popescu 2017 (machine-checked here on the safe range) |
@@ -379,11 +379,9 @@ What is still open in 0.2. The ones that can be closed have an issue.
    The exceptions are in the repository's
    [`proofs/`](https://github.com/StrategicProjects/xingo-extprec/tree/main/proofs)
    (not in the package), checked by Rocq with Flocq and Gappa: the
-   bounds `3u²` of `dd²` and of `dd / f64`, `(25/8) u²` of `√dd` and the
-   bound of `dd · f64` in
-   binary64 on the safe range, and the evaluation of `β` in `dot2_err` (step C5). For
-   `dd · f64` the machine-checked constant is `2u²(1 + 2⁻³⁷)`, slightly
-   above the `2u²` of the table; closing the exact value is in progress.
+   bounds `3u²` of `dd²` and of `dd / f64`, `2u²` of `dd · f64` and
+   `(25/8) u²` of `√dd` in binary64 on the safe range, and the evaluation
+   of `β` in `dot2_err` (step C5).
    The proofs are about the algorithms as transcribed there; the
    correspondence with the code is by review and by the exact tests.
 2. **Platforms not run:** x86 CPUs without SSE2. Big-endian and

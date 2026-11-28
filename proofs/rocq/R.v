@@ -28,7 +28,7 @@
 From Stdlib Require Import Reals Psatz ZArith Classical_Prop.
 From Flocq Require Import Core Mult_error Div_sqrt_error Pff2Flocq.
 From Gappa Require Import Gappa_definitions.
-From XP Require Import Model M3 M1 D1.
+From XP Require Import Model M3 Lemmas.
 Require XP.r_normal_normal XP.r_exact_normal XP.r_normal_underflow XP.r_exact_underflow.
 From XP Require Import r_normal_normal_unfold r_exact_normal_unfold
   r_normal_underflow_unfold r_exact_underflow_unfold.
