@@ -136,6 +136,38 @@ report("r-bound-3u2", r_exceeds(xh, xl, 3 * U * U), "same input: error > 3 u^2")
 report("r-no-xl", r_exceeds(xh, xl, Q(25, 8) * U * U, keep_xl=False), "same input: error > 25/8 u^2")
 
 
+# --- Lemma S (a tiny addend to a dd, Algorithm A1), Chapter 11.11 ------------
+def two_sum(a, b):
+    s = a + b
+    a1 = s - b
+    b1 = s - a1
+    return s, (a - a1) + (b - b1)
+
+
+def a1_alg(ah, al, b, keep_al=True):
+    sh, sl = two_sum(ah, b)
+    v = al + sl if keep_al else sl
+    zh = sh + v
+    z = zh - sh
+    return zh, v - z
+
+
+def s_err(ah, al, b, keep_al=True):
+    zh, zl = a1_alg(ah, al, b, keep_al)
+    return abs(Q(zh) + Q(zl) - (Q(ah) + Q(al) + Q(b))) / (U * U * abs(Q(ah)))
+
+
+ah = float.fromhex("0x1.00f6676eae347p+0")
+al = float.fromhex("-0x1.ffde45153c55ap-54")
+b = float.fromhex("-0x1.1f6b10e9e2c0ep-64")
+assert ah + al == ah and abs(Q(b)) <= Q(2) ** -63 * abs(Q(ah))
+r = s_err(ah, al, b)
+report("Lemma S original", r <= 1 + Q(2) ** -9, f"error {float(r):.4f} u^2 |a_h| <= (1 + 2^-9) u^2 |a_h|")
+report("s-bound-half", r > Q(1, 2), f"same input: {float(r):.4f} u^2 |a_h| > u^2 |a_h| / 2")
+r = s_err(ah, al, b, keep_al=False)
+report("s-no-al", r > 1 + Q(2) ** -9, f"same input: {float(r):.3e} u^2 |a_h|")
+
+
 # --- Step C5 of dot2_err, src/kernels.rs --------------------------------------
 def c5_beta(n, e, shift=3, underflow=6.0 * 2.0**-1022, inflate=1.0 + 4.0 * 2.0**-52):
     a = float(n + shift) * 2.0**-53

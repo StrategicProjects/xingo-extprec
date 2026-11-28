@@ -83,6 +83,10 @@
 //!   *Proof.* `|b| < ulp(a_h)/2`, so step 1 of A1 is `(s_h, s_ℓ) = (a_h,
 //!   b)`, exactly; step 2 rounds `v = a_ℓ + b`, `|v| ≤ (u + 2⁻¹⁰u)|a_h|`,
 //!   with error at most `u|v|`; step 3 is exact (Chapter 11.1, T1). ∎
+//!   *Machine-checked* (Rocq + Flocq, `proofs/rocq/S.v` in the repository,
+//!   D-0173): in binary64 with subnormals, for any `a_h` short of overflow —
+//!   below `2⁻¹⁰²¹`, `b` and `a_ℓ` are `0`; the rounding of step 2 is
+//!   relative or, below `2⁻¹⁰²²`, exact.
 //! * **(C6) Horner (Lemma H).** Let `Q = q₀`, `q_k = c_k + s q_{k+1}`
 //!   (`k = M − 1, …, 0`), `q_M = c_M`, be evaluated with A2 and M2 from
 //!   table coefficients (`ε ≤ σ_k`, `σ_k ∈ {0, 1}`) and a computed `ŝ`

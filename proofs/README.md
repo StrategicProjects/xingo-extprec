@@ -61,6 +61,7 @@ operation returns exactly the rounded value of the model.
 | `dd · f64`, Algorithm M1 (11.2), `2u²` | `rocq/M1.v` | `\|z_h + z_l − x y\| ≤ 2·2⁻¹⁰⁶\|x y\|`; exactness and magnitudes as for M3 | as for M3, and `y` binary64 with `2⁻⁴⁸⁰ ≤ \|y\| ≤ 2⁴⁸⁰` |
 | `dd / f64`, Algorithm D1 (11.2), `3u²` | `rocq/D1.v` | `\|z_h + z_l − x/y\| ≤ 3·2⁻¹⁰⁶ \|x/y\|`; `π_ℓ`, `δ_h`, `δ'` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | as for M1 |
 | `√dd`, Algorithm R (11.2), `25/8 u²` | `rocq/R.v`, `gappa/r_*.g` | `\|z_h + z_l − √x\| ≤ (25/8)·2⁻¹⁰⁶ √x`; `ρ₁`, `2 s_h` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | `x_h`, `x_l` binary64, `x_h = RN(x_h + x_l)`, `2⁻⁴⁸⁰ ≤ x_h ≤ 2⁴⁸⁰` |
+| Lemma S (11.11, (C5)): a tiny addend to a dd | `rocq/S.v` | A1 with `\|b\| ≤ 2⁻¹⁰u\|a_h\|` returns `s_h = a_h`, `s_ℓ = b` and `\|z_h + z_l − (a + b)\| ≤ u²\|a_h\|(1 + 2⁻⁹)` | `a_h`, `a_ℓ`, `b` binary64, `a_h = RN(a_h + a_ℓ)`; no lower bound on `a_h`; overflow excluded (every value is at most `2\|a_h\|`) |
 | `dot2_err`, step C5 (11.5) | `rocq/C5.v` | `(n + 3)u / (1 − (2n + 5)u) · e + nη/2 ≤ β` for the `β` computed by `result_with_bound`; `a`, `1 − 2a`, `δ` exact or bounded by `2⁵²` | `n` integer, `1 ≤ n`, `n + 3 < 2⁵²`; `e` real, `e ≥ 0` |
 
 Notes.
@@ -199,6 +200,8 @@ tests of the crate remain the bridge between the code and the model.
 | `r-no-xl` | step 2 of R without `x_l` | Gappa | error `≈ 4.5·10¹⁵ u²` |
 | `d1-bound-2.5u2` | D1 claims `2.5u²` (`D1_K = 5/2`) | Rocq (needs `D1_K ≥ 3`) | error `2.69u²` |
 | `d1-no-xl` | step 2 of D1 without `x_l` | Rocq (the proof script no longer applies) | error `≈ 7·10¹⁵ u²` |
+| `s-bound-half` | Lemma S claims `u²\|a_h\|/2` (`S_K = 1/2`) | Rocq (needs `S_K ≥ 1 + 2⁻⁹`) | error `0.98u²\|a_h\|` |
+| `s-no-al` | step 2 of A1 without `a_ℓ` | Rocq (the proof script no longer applies) | error `≈ 9·10¹⁵ u²\|a_h\|` |
 | `c5-inflate-1` | `INFLATE = 1` | Rocq (needs `INFLATE ≥ 1 + 8u`) | `n = 527222` |
 | `c5-underflow-0` | `UNDERFLOW = 0` | Rocq (needs `UNDERFLOW ≥ 3η/u`) | `n = 1`, `e = 0` |
 | `c5-terms-n+2` | `a = (n + 2)u` | Rocq (the proof script no longer applies) | `n = 1`, `e = 1` |

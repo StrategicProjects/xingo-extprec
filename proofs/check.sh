@@ -3,8 +3,8 @@
 #
 #   1. Gappa proves the scaled cases of Algorithms M3 and R, writing Rocq
 #      certificates; Rocq checks them.
-#   2. Rocq checks Model.v, M3.v, M1.v, D1.v and R.v (binary64 theorems for
-#      M3, M1, D1 and R)
+#   2. Rocq checks Model.v, M3.v, M1.v, D1.v, R.v and S.v (binary64 theorems
+#      for M3, M1, D1, R and Lemma S)
 #      and C5.v (the bound of step C5 of dot2_err), and that the theorems depend on no
 #      assumption besides the standard axioms of Rocq's real numbers.
 #   3. Every mutant (a wrong constant or a wrong step) must be REJECTED.
@@ -57,7 +57,7 @@ done
 
 cp "$here"/rocq/*.v "$build/"
 allowed='ClassicalDedekindReals.sig_not_dec ClassicalDedekindReals.sig_forall_dec FunctionalExtensionality.functional_extensionality_dep Classical_Prop.classic classic'
-for v in Model M3 Lemmas M1 D1 R C5; do
+for v in Model M3 Lemmas M1 D1 R S C5; do
   if compile "$build" "$v.v" > "$build/$v.log" 2>&1; then
     extra=""
     for a in $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_.]*\) :.*/\1/p' "$build/$v.log"); do
@@ -80,6 +80,8 @@ r-bound-3u2|gappa/r_normal_normal.g|s/\[-0x3.2p-106,0x3.2p-106\]/[-0x3p-106,0x3p
 r-no-xl|gappa/r_normal_normal.g|s/^r2  = rnd(ml + r1); /r2  = rnd(r1);      /|R step 2: rho2 = RN(rho1), the low part x_l of the operand dropped
 d1-bound-2.5u2|rocq/D1.v|s/^Definition D1_K := 3\./Definition D1_K := 5 \/ 2./|D1: claims 2.5u^2 instead of 3u^2
 d1-no-xl|rocq/D1.v|s/let d := RN (dt + xl) in/let d := RN dt in/g|D1 step 2: delta = RN(delta_1), the low part x_l of the dividend dropped
+s-bound-half|rocq/S.v|s/^Definition S_K := 1 + pow2 (-9)\./Definition S_K := \/ 2./|Lemma S: claims half of u^2 |a_h| instead of u^2 |a_h| (1 + 2^-9)
+s-no-al|rocq/S.v|s/let v := RN (al + sl) in/let v := RN sl in/g|Lemma S, step 2 of A1: v = RN(s_l), the low part a_l dropped
 c5-inflate-1|rocq/C5.v|s/^Definition INFLATE := 1 + pow2 (-50)\./Definition INFLATE := 1./|C5: INFLATE = 1 instead of 1 + 8u
 c5-underflow-0|rocq/C5.v|s/^Definition UNDERFLOW := 6 \* pow2 (-1022)\./Definition UNDERFLOW := 0./|C5: UNDERFLOW = 0 instead of 3 eta / u
 c5-terms-n+2|rocq/C5.v|s/let terms := RN (IZR (n + 3)) in/let terms := RN (IZR (n + 2)) in/|C5: a = (n + 2)u instead of (n + 3)u'
