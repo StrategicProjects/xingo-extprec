@@ -115,7 +115,7 @@
 //! | `dd · f64` | M1 | `2u²` | JMP (DWTimesFP3; machine-checked: `2u²(1 + 2⁻³⁷)`, below) | 6 |
 //! | `dd · dd` | M2 | `4u²` | MR (JMP proved `5u²`) | 9 |
 //! | `dd²` | M3 | `3u²` | Hubrecht & Melquiond 2026, §IV-B (binary64; machine-checked, below) | 6 |
-//! | `dd / f64` | D1 | `3u²` | JMP (DWDivFP3) | 10 |
+//! | `dd / f64` | D1 | `3u²` | JMP (DWDivFP3; machine-checked, below) | 10 |
 //! | `dd / dd` | D2 | `15u² + 56u³` | JMP (DWDivDW2) | 18 |
 //! | `√dd` | R | `25/8 u²` | LLMPR Theorem 3.6 | 8 |
 //!
@@ -154,13 +154,15 @@
 //! `2,86 u²`).
 //!
 //! **Machine-checked bounds** (the directory `proofs/` of the repository,
-//! outside the published package; D-0173). For M3 and M1, in binary64 with
-//! subnormals, on the whole safe range (`x_h`, and `y` for M1, nonzero in
-//! `[2⁻⁴⁸⁰, 2⁴⁸⁰]`, `x` normalized), Rocq with Flocq checks: the relative
-//! error of M3 is at most `3u²`, and that of M1 at most `2u²(1 + 2⁻³⁷)`;
-//! the `2Prod` error terms and the final Fast2Sum are exact, the result is
+//! outside the published package; D-0173). For M3, M1 and D1, in binary64
+//! with subnormals, on the whole safe range (`x_h`, and `y` for M1 and D1,
+//! nonzero in `[2⁻⁴⁸⁰, 2⁴⁸⁰]`, `x` normalized), Rocq with Flocq checks: the
+//! relative error of M3 is at most `3u²`, that of D1 at most `3u²`, and
+//! that of M1 at most `2u²(1 + 2⁻³⁷)`; the `2Prod` error terms, the
+//! remainder `δ′` of D1 and the final Fast2Sum are exact, the result is
 //! normalized, and no intermediate result exceeds `2⁹⁶⁵`. The underflow of
-//! step 2 is one of the two cases of each proof. For M1 the machine-checked
+//! the low-order steps (step 2 of M3 and M1; `δ` and `t_ℓ` of D1, which can
+//! also be subnormal in the safe range) is covered by the proofs. For M1 the machine-checked
 //! constant is slightly above the `2u²` of JMP that the table and
 //! [`DoubleDouble::ERROR_BOUNDS`] state: the proof does not yet reach the
 //! exact value (the tool's bound converges to `2u²` without closing it;

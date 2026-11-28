@@ -3,7 +3,8 @@
 #
 #   1. Gappa proves the two scaled cases of Algorithms M3 and M1, writing Rocq
 #      certificates; Rocq checks them.
-#   2. Rocq checks Model.v, M3.v and M1.v (binary64 theorems for M3 and M1)
+#   2. Rocq checks Model.v, M3.v, M1.v and D1.v (binary64 theorems for M3,
+#      M1 and D1)
 #      and C5.v (the bound of step C5 of dot2_err), and that the theorems depend on no
 #      assumption besides the standard axioms of Rocq's real numbers.
 #   3. Every mutant (a wrong constant or a wrong step) must be REJECTED.
@@ -56,7 +57,7 @@ done
 
 cp "$here"/rocq/*.v "$build/"
 allowed='ClassicalDedekindReals.sig_not_dec ClassicalDedekindReals.sig_forall_dec FunctionalExtensionality.functional_extensionality_dep Classical_Prop.classic classic'
-for v in Model M3 M1 C5; do
+for v in Model M3 M1 D1 C5; do
   if compile "$build" "$v.v" > "$build/$v.log" 2>&1; then
     extra=""
     for a in $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_.]*\) :.*/\1/p' "$build/$v.log"); do
@@ -75,6 +76,8 @@ m3-no-factor-2|gappa/m3_normal.g|s/^v   = 2 \* m \* ml + cl1;/v   = m * ml + cl1
 m3-no-factor-2-stale-hint|gappa/m3_normal.g|s/^v   = 2 \* m \* ml + cl1;/v   = m * ml + cl1;/|M3 step 2 without the factor 2, hint left as is (now false): Gappa assumes hints, the Rocq side must refute
 m1-bound-1.5u2|gappa/m1_normal.g|s/\[-0x2.000000001p-106,0x2.000000001p-106\]/[-0x1.8p-106,0x1.8p-106]/|M1: claims 1.5u^2 instead of 2u^2 (1 + 2^-37)
 m1-no-cl1|gappa/m1_normal.g|s/^v   = cl1 + ml \* my;/v   = ml * my;/;s/^ch + c - mx \* my -> c - v;/ch + c - mx * my -> (c - v) - cl1;/|M1 step 2: c_l3 = RN(x_l y), the error term c_l1 of 2Prod dropped (hint adjusted)
+d1-bound-2.5u2|rocq/D1.v|s/^Definition D1_K := 3\./Definition D1_K := 5 \/ 2./|D1: claims 2.5u^2 instead of 3u^2
+d1-no-xl|rocq/D1.v|s/let d := RN (dt + xl) in/let d := RN dt in/g|D1 step 2: delta = RN(delta_1), the low part x_l of the dividend dropped
 c5-inflate-1|rocq/C5.v|s/^Definition INFLATE := 1 + pow2 (-50)\./Definition INFLATE := 1./|C5: INFLATE = 1 instead of 1 + 8u
 c5-underflow-0|rocq/C5.v|s/^Definition UNDERFLOW := 6 \* pow2 (-1022)\./Definition UNDERFLOW := 0./|C5: UNDERFLOW = 0 instead of 3 eta / u
 c5-terms-n+2|rocq/C5.v|s/let terms := RN (IZR (n + 3)) in/let terms := RN (IZR (n + 2)) in/|C5: a = (n + 2)u instead of (n + 3)u'

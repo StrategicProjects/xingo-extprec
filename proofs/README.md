@@ -59,6 +59,7 @@ operation returns exactly the rounded value of the model.
 |---|---|---|---|
 | `dd²`, Algorithm M3 (11.2), `3u²` | `rocq/M3.v`, `gappa/m3_*.g` | `\|z_h + z_l − x²\| ≤ 3·2⁻¹⁰⁶ x²`; the 2Prod error term, `2 x_h` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | `x_h`, `x_l` binary64, `x_h = RN(x_h + x_l)`, `2⁻⁴⁸⁰ ≤ \|x_h\| ≤ 2⁴⁸⁰` |
 | `dd · f64`, Algorithm M1 (11.2) | `rocq/M1.v`, `gappa/m1_*.g` | `\|z_h + z_l − x y\| ≤ 2u²(1 + 2⁻³⁷)\|x y\|`; exactness and magnitudes as for M3 | as for M3, and `y` binary64 with `2⁻⁴⁸⁰ ≤ \|y\| ≤ 2⁴⁸⁰` |
+| `dd / f64`, Algorithm D1 (11.2), `3u²` | `rocq/D1.v` | `\|z_h + z_l − x/y\| ≤ 3·2⁻¹⁰⁶ \|x/y\|`; `π_ℓ`, `δ_h`, `δ'` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | as for M1 |
 | `dot2_err`, step C5 (11.5) | `rocq/C5.v` | `(n + 3)u / (1 − (2n + 5)u) · e + nη/2 ≤ β` for the `β` computed by `result_with_bound`; `a`, `1 − 2a`, `δ` exact or bounded by `2⁵²` | `n` integer, `1 ≤ n`, `n + 3 < 2⁵²`; `e` real, `e ≥ 0` |
 
 Notes.
@@ -98,6 +99,26 @@ Rocq files discharge each one by `ring` before using the certificate. The
 mutant `m3-no-factor-2-stale-hint` shows why it matters: with a false hint,
 Gappa alone accepts a wrong algorithm, and only the Rocq side rejects it.
 
+D1 is proved in Rocq + Flocq without Gappa: with the tools' hints and
+dichotomies Gappa 1.8.3 stalls near `4.3u²`, because the bound `3u²` rests on
+where the low-order term falls in its binade. `rocq/D1.v` scales both
+operands to `[1, 2)` and splits on `|w2|` (the exact remainder `x_h − t_h y`
+plus `x_l`, scaled): below `u`, in `[u, 2u)` (the tight case, where the
+argument needs `|x| ≥ 1` after scaling or else `|x_h| = 1` and
+`|x_l| ≤ u/2`), and at least `2u` (which forces `|x_h/y| ≥ 1`, and where the
+divisor's scaled value `1`, `1 + 2u` or at least `1 + 4u` is used). The
+remainder is exact by Flocq's `div_error_FLX`, and below `2⁻¹⁰²²` by an
+argument on multiples of `2⁻¹⁰⁷⁴`; `δ_h` by Sterbenz. The roundings of `δ`
+and `t_ℓ` may underflow in the safe range; the scaled core accepts
+"rounding to 53 bits, or an absolute error at most `2⁻¹¹⁵`", and the
+binary64 theorem derives that, so the final statement has no such
+abstraction.
+
+The real-arithmetic steps use `nra` with the hypotheses cleared down to the
+ones each step needs: without that, `nra` is slow (minutes) when Micromega's
+cache (`.nra.cache`, written next to the files) is empty, as it is in a fresh
+`_build/`.
+
 C5 is proved directly in Rocq with Flocq's error bounds; Gappa was not needed
 there (the statement is linear in `e` with two unbounded parameters, which
 suits Rocq better than interval reasoning).
@@ -124,6 +145,8 @@ tests of the crate remain the bridge between the code and the model.
 | `m3-no-factor-2-stale-hint` | same, hint left false | Rocq (`ring` on the hint) | same |
 | `m1-bound-1.5u2` | M1 claims `1.5u²` | Gappa | error `1.55u²` |
 | `m1-no-cl1` | step 2 of M1 without the 2Prod error term | Gappa | error `≈ 7·10¹⁵ u²` |
+| `d1-bound-2.5u2` | D1 claims `2.5u²` (`D1_K = 5/2`) | Rocq (needs `D1_K ≥ 3`) | error `2.69u²` |
+| `d1-no-xl` | step 2 of D1 without `x_l` | Rocq (the proof script no longer applies) | error `≈ 7·10¹⁵ u²` |
 | `c5-inflate-1` | `INFLATE = 1` | Rocq (needs `INFLATE ≥ 1 + 8u`) | `n = 527222` |
 | `c5-underflow-0` | `UNDERFLOW = 0` | Rocq (needs `UNDERFLOW ≥ 3η/u`) | `n = 1`, `e = 0` |
 | `c5-terms-n+2` | `a = (n + 2)u` | Rocq (the proof script no longer applies) | `n = 1`, `e = 1` |

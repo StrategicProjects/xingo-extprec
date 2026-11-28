@@ -79,6 +79,37 @@ r = m1_relerr(xh, xl, y, keep_cl1=False)
 report("m1-no-cl1", r > 2 * (1 + Q(2) ** -37), f"same input: {float(r):.3e} u^2")
 
 
+# --- Algorithm D1 (dd divided by f64), src/dd.rs ------------------------------
+def d1(xh, xl, y, keep_xl=True):
+    th = xh / y
+    pih = th * y
+    pil = math.fma(th, y, -pih)
+    dh = xh - pih
+    dt = dh - pil
+    d = dt + xl if keep_xl else dt
+    tl = d / y
+    zh = th + tl
+    z = zh - th
+    return zh, tl - z
+
+
+def d1_relerr(xh, xl, y, keep_xl=True):
+    zh, zl = d1(xh, xl, y, keep_xl)
+    q = (Q(xh) + Q(xl)) / Q(y)
+    return abs(Q(zh) + Q(zl) - q) / abs(q) / (U * U)
+
+
+xh = float.fromhex("0x1.2760cac66f2a8p+0")
+xl = float.fromhex("-0x1.e2ac19921588ep-54")
+y = float.fromhex("0x1.214436e6134dcp+0")
+assert xh + xl == xh
+r = d1_relerr(xh, xl, y)
+report("D1 original", r <= 3, f"relative error {float(r):.4f} u^2 <= 3 u^2")
+report("d1-bound-2.5u2", r > Q(5, 2), f"same input: {float(r):.4f} u^2 > 2.5 u^2")
+r = d1_relerr(xh, xl, y, keep_xl=False)
+report("d1-no-xl", r > 3, f"same input: {float(r):.3e} u^2")
+
+
 # --- Step C5 of dot2_err, src/kernels.rs --------------------------------------
 def c5_beta(n, e, shift=3, underflow=6.0 * 2.0**-1022, inflate=1.0 + 4.0 * 2.0**-52):
     a = float(n + shift) * 2.0**-53
