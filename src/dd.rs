@@ -110,14 +110,30 @@
 //!
 //! | operation | algorithm | bound | source | flops |
 //! |---|---|---|---|---|
-//! | `dd + f64` | A1 | `2u²/(1 − 2u) < 2u² + 5u³` | JMP §3 (DWPlusFP) | 10 |
-//! | `dd + dd` | A2 | `3u²/(1 − 4u) < 3u² + 13u³` | JMP Thm 3.1 | 20 |
-//! | `dd · f64` | M1 | `2u²` | JMP (DWTimesFP3; machine-checked, below) | 6 |
-//! | `dd · dd` | M2 | `4u²` | MR (JMP proved `5u²`) | 9 |
+//! | `dd + f64` | A1 | `2u²/(1 − 2u) < 2u² + 5u³` | JMP §3 (DWPlusFP); MR (Coq, `2u²`) | 10 |
+//! | `dd + dd` | A2 | `3u²/(1 − 4u) < 3u² + 13u³` | JMP Thm 3.1; MR (Coq, `3u² + 13u³`) | 20 |
+//! | `dd · f64` | M1 | `2u²` | JMP (DWTimesFP3); MR (Coq); machine-checked here, below | 6 |
+//! | `dd · dd` | M2 | `4u²` | MR (Coq; JMP proved `5u²`) | 9 |
 //! | `dd²` | M3 | `3u²` | Hubrecht & Melquiond 2026, §IV-B (binary64; machine-checked, below) | 6 |
-//! | `dd / f64` | D1 | `3u²` | JMP (DWDivFP3; machine-checked, below) | 10 |
-//! | `dd / dd` | D2 | `15u² + 56u³` | JMP (DWDivDW2) | 18 |
-//! | `√dd` | R | `25/8 u²` | LLMPR Theorem 3.6 (machine-checked, below) | 8 |
+//! | `dd / f64` | D1 | `3u²` | JMP (DWDivFP3); MR (Coq); machine-checked here, below | 10 |
+//! | `dd / dd` | D2 | `15u² + 56u³` | JMP (DWDivDW2); MR (Coq) | 18 |
+//! | `√dd` | R | `25/8 u²` | LLMPR Theorem 3.6 (Coq); machine-checked here, below | 8 |
+//!
+//! **Formal proofs in the literature.** MR (Table 1) prove in Coq with
+//! Flocq, for a binary floating-point arithmetic of precision `p` with an
+//! unlimited exponent range ("provided that underflows and overflows do not
+//! occur"), the bounds of DWPlusFP (`2u²`), AccurateDWPlusDW
+//! (`3u² + 13u³`), DWTimesFP3 (`2u²`), DWTimesDW3 (`4u²`), DWDivFP3 (`3u²`)
+//! and DWDivDW2 (`15u² + 56u³`), that is A1, A2, M1, M2, D1 and D2 here
+//! (Algorithms 4, 6, 9, 12, 15 and 17 of JMP); each `units_of_u2` of
+//! [`DoubleDouble::ERROR_BOUNDS`] is at least the bound they prove (for A2,
+//! `3 + 2⁻⁴⁹ = 3 + 16u`). LLMPR certify Theorem 3.6 (Algorithm R) in Coq
+//! with Flocq, under "no overflow or underflow". What the proofs of this
+//! repository add is the statement in binary64 with subnormals on the whole
+//! safe range, underflowing low-order steps included, rechecked together
+//! with mutations (below), for M3, M1, D1 and R. A1, A2, M2 and D2 rest on
+//! the proofs of MR in the unlimited-exponent model only: their underflow
+//! is not treated by a machine here.
 //!
 //! **The square root's constant.** LLMPR, Theorem 3.6 (read in the author
 //! version, HAL hal-03482567v2; the proof is in their supplementary
@@ -222,12 +238,13 @@
 //!
 //! ## References
 //! Joldes, Muller & Popescu, "Tight and rigorous error bounds for basic
-//! building blocks of double-word arithmetic", ACM TOMS 44(2) (2017).
-//! Muller & Rideau, "Formalization of double-word arithmetic, and comments
-//! on 'Tight and rigorous error bounds for basic building blocks of
-//! double-word arithmetic'", ACM TOMS 48(1) (2022). Lefèvre, Louvet,
-//! Muller, Picot & Rideau, "Accurate calculation of Euclidean norms using
-//! double-word arithmetic", ACM TOMS 49(1) (2023). Stloukal & Jézéquel,
+//! building blocks of double-word arithmetic", ACM TOMS 44(2) (2017),
+//! doi:10.1145/3121432. Muller & Rideau, "Formalization of double-word
+//! arithmetic, and comments on 'Tight and rigorous error bounds for basic
+//! building blocks of double-word arithmetic'", ACM TOMS 48(1), article 9
+//! (2022), doi:10.1145/3484514. Lefèvre, Louvet, Muller, Picot & Rideau,
+//! "Accurate calculation of Euclidean norms using double-word arithmetic",
+//! ACM TOMS 49(1), article 1 (2023), doi:10.1145/3568672. Stloukal & Jézéquel,
 //! "Lord of the Precision, the Two Floats: double-word arithmetic for
 //! complex numbers", arXiv:2611.08371 (2026). Hubrecht & Melquiond,
 //! "Verifying code that uses error-free transformations", 33rd IEEE

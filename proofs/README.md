@@ -66,7 +66,8 @@ operation returns exactly the rounded value of the model.
 Notes.
 
 * **M1** was first proved with Gappa only as `2u²(1 + 2⁻³⁷)`; the exact
-  `2u²` is proved in Rocq (`m1_core`, below).
+  `2u²` is proved in Rocq (`m1_core`, below), underflow included. Muller &
+  Rideau had proved `2u²` in Coq with an unlimited exponent range.
 * **C5, overflow.** If `RN(δ e)`, the sum or the product overflows, IEEE 754
   returns `+∞` and `β = +∞`, so the bound holds; that step is argued on paper,
   not in Rocq.
@@ -75,6 +76,34 @@ Notes.
 * **Step E** of Chapter 11.2 (`finish`) returns `(z_h, z_l)` unchanged when
   both are finite, which the magnitude bounds give; that reading of the code
   is not mechanized.
+
+## Formal proofs in the literature
+
+* Muller & Rideau, "Formalization of double-word arithmetic, and comments on
+  'Tight and rigorous error bounds for basic building blocks of double-word
+  arithmetic'", ACM TOMS 48(1), article 9 (2022), doi:10.1145/3484514.
+  Table 1 lists the bounds they proved in Coq with Flocq (`FLX_exp p`: an
+  unlimited exponent range, so the results hold "provided that underflows
+  and overflows do not occur"): DWPlusFP `2u²`, AccurateDWPlusDW
+  `3u² + 13u³`, DWTimesFP3 `2u²`, DWTimesDW3 `4u²`, DWDivFP3 `3u²`,
+  DWDivDW2 `15u² + 56u³` (A1, A2, M1, M2, D1 and D2 of Chapter 11.2). The
+  paper gives the location of their Coq development; it is not rechecked
+  here.
+* Lefèvre, Louvet, Muller, Picot & Rideau, "Accurate calculation of
+  Euclidean norms using double-word arithmetic", ACM TOMS 49(1), article 1
+  (2023), doi:10.1145/3568672. Theorem 3.6 (SQRTDWtoDW, Algorithm R,
+  `(25/8)u²`, "no overflow or underflow") is certified in Coq with Flocq;
+  Remarks 3.9 and 3.10 argue, in their supplementary material, that
+  overflow cannot occur and underflow is impossible or harmless.
+* Joldes, Muller & Popescu, "Tight and rigorous error bounds for basic
+  building blocks of double-word arithmetic", ACM TOMS 44(2) (2017),
+  doi:10.1145/3121432: the algorithms and the paper proofs.
+
+What the proofs here add: the binary64 statement with subnormals on the
+whole safe range for M3, M1, D1 and R (the underflow of the low-order steps
+is a case of each proof), rechecked by `check.sh` with mutations. What they
+do not cover: A1, A2, M2 and D2 rest on the proofs of Muller & Rideau in the
+unlimited-exponent model only.
 
 ## How the proofs are built
 

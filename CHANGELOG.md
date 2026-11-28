@@ -17,6 +17,12 @@ version may change the public API.
   `(25/8) u²` for `√dd` in binary64 on the safe range (the constants of
   `ERROR_BOUNDS`, unchanged), and of the evaluation of `β` in step C5 of
   `dot2_err`, rechecked by `proofs/check.sh` and a CI job of its own.
+  Chapter 11.2, the README and the page now cite the formal proofs of the
+  literature exactly (Muller & Rideau 2022, Table 1, doi:10.1145/3484514:
+  the six operations other than `dd²` and `√dd`, in Coq with an unlimited
+  exponent range; Lefèvre et al. 2023, doi:10.1145/3568672: `√dd`), and
+  say what the proofs here add (binary64 with subnormals) and what rests on
+  those proofs only (`dd + f64`, `dd + dd`, `dd · dd`, `dd / dd`).
   Chapter 11.2 now says that the FMA of step 2 of `dd²`
   and `dd · f64` can underflow in the safe range (the bounds hold all the
   same). No code changes.

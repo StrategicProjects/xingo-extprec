@@ -209,14 +209,23 @@ arithmetic.
 
 | operation | algorithm | relative error | source of the proof |
 |---|---|---|---|
-| `dd + f64` | DWPlusFP | `2u²/(1 − 2u)` | Joldes, Muller & Popescu 2017 |
-| `dd + dd` | AccurateDWPlusDW | `3u²/(1 − 4u)` | Joldes, Muller & Popescu 2017 |
-| `dd · f64` | DWTimesFP3 | `2u²` | Joldes, Muller & Popescu 2017 (machine-checked here on the safe range) |
+| `dd + f64` | DWPlusFP | `2u²/(1 − 2u)` | Joldes, Muller & Popescu 2017; Muller & Rideau 2022 (Coq, `2u²`) |
+| `dd + dd` | AccurateDWPlusDW | `3u²/(1 − 4u)` | Joldes, Muller & Popescu 2017; Muller & Rideau 2022 (Coq, `3u² + 13u³`) |
+| `dd · f64` | DWTimesFP3 | `2u²` | Joldes, Muller & Popescu 2017; Muller & Rideau 2022 (Coq); machine-checked here on the safe range |
 | `dd · dd` | DWTimesDW3 | `4u²` | Muller & Rideau 2022 (Coq) |
 | `dd²` | DWPow2 | `3u²` | Hubrecht & Melquiond 2026 (Gappa, binary64); machine-checked here on the safe range |
-| `dd / f64` | DWDivFP3 | `3u²` | Joldes, Muller & Popescu 2017 (machine-checked here on the safe range) |
-| `dd / dd` | DWDivDW2 | `15u² + 56u³` | Joldes, Muller & Popescu 2017 |
-| `√dd` | SQRTDWtoDW | `25/8 u²` | Lefèvre, Louvet, Muller, Picot & Rideau 2023 (machine-checked here on the safe range) |
+| `dd / f64` | DWDivFP3 | `3u²` | Joldes, Muller & Popescu 2017; Muller & Rideau 2022 (Coq); machine-checked here on the safe range |
+| `dd / dd` | DWDivDW2 | `15u² + 56u³` | Joldes, Muller & Popescu 2017; Muller & Rideau 2022 (Coq) |
+| `√dd` | SQRTDWtoDW | `25/8 u²` | Lefèvre, Louvet, Muller, Picot & Rideau 2023 (Coq); machine-checked here on the safe range |
+
+"Coq" marks bounds that the cited authors proved in Coq with Flocq, for an
+unlimited exponent range (no underflow or overflow): Muller & Rideau,
+doi:10.1145/3484514; Lefèvre et al., doi:10.1145/3568672; Joldes et al.,
+doi:10.1145/3121432. "Machine-checked here" means a proof in binary64 with
+subnormals on the safe range, underflow included, in the repository's
+[`proofs/`](https://github.com/StrategicProjects/xingo-extprec/tree/main/proofs).
+`dd + f64`, `dd + dd`, `dd · dd` and `dd / dd` rest on the proofs of Muller
+& Rideau only, without a machine treatment of underflow.
 
 Each `units_of_u2` of `ERROR_BOUNDS` is an `f64` at least the full
 expression above, so that `units_of_u2 · u²` is itself a rigorous bound:
