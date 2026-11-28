@@ -69,6 +69,7 @@ operation returns exactly the rounded value of the model.
 | `√dd`, Algorithm R (11.2), `25/8 u²` | `rocq/R.v`, `gappa/r_*.g` | `\|z_h + z_l − √x\| ≤ (25/8)·2⁻¹⁰⁶ √x`; `ρ₁`, `2 s_h` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | `x_h`, `x_l` binary64, `x_h = RN(x_h + x_l)`, `2⁻⁴⁸⁰ ≤ x_h ≤ 2⁴⁸⁰` |
 | Lemma S (11.11, (C5)): a tiny addend to a dd | `rocq/S.v` | A1 with `\|b\| ≤ 2⁻¹⁰u\|a_h\|` returns `s_h = a_h`, `s_ℓ = b` and `\|z_h + z_l − (a + b)\| ≤ u²\|a_h\|(1 + 2⁻⁹)` | `a_h`, `a_ℓ`, `b` binary64, `a_h = RN(a_h + a_ℓ)`; no lower bound on `a_h`; overflow excluded (every value is at most `2\|a_h\|`) |
 | Lemma L6 (11.11): `e ln 2` | `rocq/L6.v` | `\|s + v − e ln 2\| ≤ (1 + 2⁻⁴⁰)u²\|e ln 2\|` (`lemma_L6_ln2`); `a`, `q`, the Fast2Sum and the final 2Sum exact; `\|A + B + C − ln 2\| ≤ 2⁻¹⁵⁷` by Coq Interval (`ln2_split`); the arithmetic holds for any `L` within `2⁻¹⁵⁷` of `A + B + C` (`lemma_L6`) | `e` integer, `1 ≤ \|e\| ≤ 2047`; binary64 |
+| Truncated series (11.11, (C7)) | `rocq/Taylor.v` | the mathematical remainder, for every real argument in the interval: `\|eʳ − 1 − P(r)\| ≤ 2⁻¹¹¹\|P(r)\|` (E3, `P = r + r²Σ_{m=2}^{11} r^(m−2)/m!`; also `≤ 1.01 ρ_E^11/12!·\|r\|`); `2⁻¹¹⁴\|P\|` for M1 (13 terms); `\|ln(1 + z) − L(z)\| ≤ 2⁻¹¹⁴\|L(z)\|` (L4, 20 terms); `\|sin r − S(r)\| ≤ 2⁻¹²²\|sin r\|` and `≤ \|r\|³¹/31!` (S2, 14 terms); `10⁻³u²\|sin h\|` (`sin(r/2)`, 11 terms); `\|atan t − A(t)\| ≤ 2⁻¹²⁰\|atan t\|` (T1, 9 terms) | `\|r\| ≤ 0.005 43` (E3), `1/64` (M1); `\|z\| ≤ 0.0218`; `\|r\| ≤ 0.7854`, `\|h\| ≤ 0.3927`; `\|t\| ≤ 1/64` (the intervals of the chapter, not proved here); exact rational coefficients |
 | `dot2_err`, step C5 (11.5) | `rocq/C5.v` | `(n + 3)u / (1 − (2n + 5)u) · e + nη/2 ≤ β` for the `β` computed by `result_with_bound`; `a`, `1 − 2a`, `δ` exact or bounded by `2⁵²` | `n` integer, `1 ≤ n`, `n + 3 < 2⁵²`; `e` real, `e ≥ 0` |
 
 Notes.
@@ -76,6 +77,22 @@ Notes.
 * **M1** was first proved with Gappa only as `2u²(1 + 2⁻³⁷)`; the exact
   `2u²` is proved in Rocq (`m1_core`, below), underflow included. Muller &
   Rideau had proved `2u²` in Coq with an unlimited exponent range.
+* **Truncated series** (`Taylor.v`). The statements are about the series
+  only: the evaluation of the polynomial in double-double (Lemma H, the rest
+  of each theorem of Chapter 11.11), the argument reduction and the bound on
+  the size of its result, the table entries `INV_FACT` and `INV_INT` (here
+  exact rationals) and the cut-offs at `2⁻⁴⁰⁰` are not covered. The proofs:
+  Taylor–Lagrange (Coquelicot) for `exp`; the mean value theorem on the
+  remainder, whose derivative is a geometric remainder, for `ln` and `atan`;
+  the alternating bounds `sin_bound` of the standard library for `sin`; the
+  last inequality, in `a = |x|` over `[0, ρ]`, by Coq Interval with
+  big-integer floats. **Finding:** the intermediate step of Theorem L, "the
+  remainder after `m = 20` is below `ζ²⁰/21·|z|`", is false for `z < 0` (the
+  tail is not alternating there; at `z = −ζ` it is `1.0213` times that
+  value). What is proved is `ζ²⁰/(21(1 − ζ))·|z|` (`ln_series_tail`), and
+  the final `2⁻¹¹⁴|L|` holds (`ln_series`), so the bound of Theorem L does
+  not change. The chapter is left as written (V03: findings are reported,
+  not fixed).
 * **C5, overflow.** If `RN(δ e)`, the sum or the product overflows, IEEE 754
   returns `+∞` and `β = +∞`, so the bound holds; that step is argued on paper,
   not in Rocq.
@@ -190,9 +207,13 @@ suits Rocq better than interval reasoning).
 
 Trusted: the Rocq kernel (with its virtual machine and its primitive 63-bit
 integers, whose specifications `PrimInt63.*`/`Uint63Axioms.*` appear among
-the assumptions of `L6.v` because Coq Interval computes with them), the
+the assumptions of `L6.v` and `Taylor.v` because Coq Interval computes with
+them; its primitive floats are not used), the
 axioms of Rocq's real numbers (plus classical logic), Flocq's definition of rounding and the Gappa support library's
-definitions. The Gappa binary is not trusted: its certificates are checked.
+definitions, and the standard library's definitions of `exp`, `ln`, `sin`,
+`atan` and `sum_f_R0` (the statements of `Taylor.v` use them; Coquelicot
+appears only in the proofs). The Gappa binary is not trusted: its
+certificates are checked.
 
 The proofs are about the algorithms **as transcribed** in `m3_steps`,
 `m1_steps` and `c5_steps`, whose comments name the lines of `src/dd.rs` and
@@ -219,6 +240,19 @@ tests of the crate remain the bridge between the code and the model.
 | `l6-bound-quarter` | L6 claims `u²\|e L\|/4` (`L6_K = 1/4`) | Rocq (needs `L6_K ≥ 1 + 2⁻⁴⁰`) | `e = 1523`: `0.48u²` (numerical, 120 digits of `ln 2`) |
 | `l6-no-q` | L6 without the 2Prod error `q` | Rocq (the proof script no longer applies) | `e = 544`: `695u²` (numerical) |
 | `ln2-158` | `\|A + B + C − ln 2\| ≤ 2⁻¹⁵⁸` (false: the gap is `2⁻¹⁵⁷·³`) | Rocq (Coq Interval cannot prove it) | the gap itself (numerical, 120 digits) |
+| `exp-bound-2^-112` | E3 claims `2⁻¹¹²\|P\|` | Coq Interval (the final inequality fails) | `r = −0.005 43`: `2⁻¹¹¹·⁶\|P\|` (numerical, 120 digits) |
+| `exp-terms-10` | E3 with 10 terms | Coq Interval | `r = −0.005 43`: `45u²\|P\|` (numerical) |
+| `expm1-bound-0.75` | M1 claims `0.75·2⁻¹¹⁴\|P\|` | Coq Interval | `r = −1/64`: `0.0031u²\|P\|` (`0.79·2⁻¹¹⁴`, numerical) |
+| `expm1-terms-12` | M1 with 12 terms | Coq Interval | `r = −1/64`: `2.8u²\|P\|` (numerical) |
+| `ln-bound-2^-115` | L4 claims `2⁻¹¹⁵\|L\|` | Coq Interval | `z = −0.0218`: `0.0023u²\|L\|` (`0.59·2⁻¹¹⁴`, numerical) |
+| `ln-terms-19` | L4 with 19 terms | Coq Interval | `z = −0.0218`: `0.11u²\|L\|` (numerical) |
+| `ln-tail-1` | the tail bound as the chapter writes it, `ζ²⁰/21·\|z\|` | Rocq (needs `LN_TAIL ≥ 1/(1 − ζ)`) | `z = −0.0218`: the tail is `1.0213` times that bound (numerical) |
+| `sin-bound-2^-123` | S2 claims `2⁻¹²³\|sin r\|` | Coq Interval | `r = 0.7854`: `7.8·10⁻⁶u²` (`0.51·2⁻¹²²`, numerical) |
+| `sin-terms-13` | S2 with 13 terms | Coq Interval | `r = 0.7854`: `0.012u²` (numerical) |
+| `sinhalf-bound-0.9e-3` | `sin(r/2)` claims `0.9·10⁻³u²` | Coq Interval | `h = 0.3927`: `0.97·10⁻³u²` (numerical) |
+| `sinhalf-terms-10` | `sin(r/2)` with 10 terms | Coq Interval | `h = 0.3927`: `3.8u²` (numerical) |
+| `atan-bound-2^-125` | T1 claims `2⁻¹²⁵\|atan t\|` | Coq Interval | `t = 1/64`: `2.9·10⁻⁶u²` (`2⁻¹²⁴·⁴`, numerical) |
+| `atan-terms-8` | T1 with 8 terms | Coq Interval | `t = 1/64`: `0.013u²` (numerical) |
 | `c5-inflate-1` | `INFLATE = 1` | Rocq (needs `INFLATE ≥ 1 + 8u`) | `n = 527222` |
 | `c5-underflow-0` | `UNDERFLOW = 0` | Rocq (needs `UNDERFLOW ≥ 3η/u`) | `n = 1`, `e = 0` |
 | `c5-terms-n+2` | `a = (n + 2)u` | Rocq (the proof script no longer applies) | `n = 1`, `e = 1` |

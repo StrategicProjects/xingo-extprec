@@ -389,8 +389,10 @@ What is still open in 0.2. The ones that can be closed have an issue.
    [`proofs/`](https://github.com/StrategicProjects/xingo-extprec/tree/main/proofs)
    (not in the package), checked by Rocq with Flocq and Gappa: the
    bounds `3u²` of `dd²` and of `dd / f64`, `2u²` of `dd · f64` and
-   `(25/8) u²` of `√dd` in binary64 on the safe range, and the evaluation
-   of `β` in `dot2_err` (step C5).
+   `(25/8) u²` of `√dd` in binary64 on the safe range, the evaluation
+   of `β` in `dot2_err` (step C5), Lemmas S and L6 of Chapter 11.11, and
+   the remainders of its truncated series (`exp`, `exp_m1`, `ln`, `sin`,
+   `atan`; the series only, not their evaluation in double-double).
    The proofs are about the algorithms as transcribed there; the
    correspondence with the code is by review and by the exact tests.
 2. **Platforms not run:** x86 CPUs without SSE2. Big-endian and

@@ -98,6 +98,17 @@
 //!   `ε(Q) ≤ (1 + ρ)σ₀ + ρ(ε_s + 4 + E) + 3`. ∎
 //! * **(C7) Truncation.** A series cut after its `N`-th term is charged the
 //!   bound of its remainder, relative to the value, as one more term.
+//!   *Machine-checked* (Rocq + Coquelicot + Coq Interval,
+//!   `proofs/rocq/Taylor.v` in the repository, D-0173): the mathematical
+//!   remainders used below, for every real argument in the interval stated —
+//!   `exp` (E3, 11 terms, `|r| ≤ 0.005 43`) below `2⁻¹¹¹|P|`, `exp_m1` (M1,
+//!   13 terms, `|r| ≤ 1/64`) below `2⁻¹¹⁴|P|`, `ln` (L4, 20 terms, `|z| ≤
+//!   0.0218`) below `2⁻¹¹⁴|L|`, the sine kernel (S2, 14 terms, `|r| ≤
+//!   0.7854`) below `2⁻¹²²|sin r|`, `sin(r/2)` in the cosine kernel (11 terms,
+//!   `|h| ≤ 0.3927`) below `10⁻³u²|sin h|`, `atan` (T1, 9 terms, `|t| ≤
+//!   1/64`) below `2⁻¹²⁰|atan t|`. Not covered: the evaluation of the
+//!   polynomials in double-double (Lemma H) and the argument reductions that
+//!   bound `r`, `z`, `h`, `t`.
 //!
 //! A product `two_prod(a, b)` with `|a b| < 2⁻⁹⁶⁹` is not exact (Chapter
 //! 11.1, T2) and leaves an absolute error up to `η`; each proof says why

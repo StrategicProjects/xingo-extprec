@@ -4,7 +4,8 @@
 #   1. Gappa proves the scaled cases of Algorithms M3 and R, writing Rocq
 #      certificates; Rocq checks them.
 #   2. Rocq checks Model.v, M3.v, M1.v, D1.v, R.v, S.v and L6.v (binary64
-#      theorems for M3, M1, D1, R, Lemmas S and L6)
+#      theorems for M3, M1, D1, R, Lemmas S and L6), Taylor.v (the
+#      remainders of the truncated series of Chapter 11.11)
 #      and C5.v (the bound of step C5 of dot2_err), and that the theorems depend on no
 #      assumption besides the standard axioms of Rocq's real numbers.
 #   3. Every mutant (a wrong constant or a wrong step) must be REJECTED.
@@ -57,13 +58,13 @@ done
 
 cp "$here"/rocq/*.v "$build/"
 allowed='ClassicalDedekindReals.sig_not_dec ClassicalDedekindReals.sig_forall_dec FunctionalExtensionality.functional_extensionality_dep Classical_Prop.classic classic'
-for v in Model M3 Lemmas M1 D1 R S L6 C5; do
+for v in Model M3 Lemmas M1 D1 R S L6 Taylor C5; do
   if compile "$build" "$v.v" > "$build/$v.log" 2>&1; then
     extra=""
     for a in $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_.]*\) :.*/\1/p' "$build/$v.log"); do
       case " $allowed " in *" $a "*) ;; *)
         # The specifications of the primitive 63-bit integers of the Rocq
-        # kernel, which Coq Interval computes with (L6.v).
+        # kernel, which Coq Interval computes with (L6.v, Taylor.v).
         case "$a" in PrimInt63.*|Uint63Axioms.*) ;; *) extra="$extra $a" ;; esac ;;
       esac
     done
@@ -89,6 +90,19 @@ s-no-al|rocq/S.v|s/let v := RN (al + sl) in/let v := RN sl in/g|Lemma S, step 2 
 l6-bound-quarter|rocq/L6.v|s/^Definition L6_K := 1 + pow2 (-40)\./Definition L6_K := \/ 4./|Lemma L6: claims a quarter of u^2 |e L| instead of (1 + 2^-40) u^2 |e L|
 l6-no-q|rocq/L6.v|s/let w := RN (q + ec) in/let w := RN ec in/g|Lemma L6: q (the 2Prod error of e B) dropped from v
 ln2-158|rocq/L6.v|s/^Lemma ln2_split : Rabs (A + B + C - ln 2) <= pow2 (-157)\./Lemma ln2_split : Rabs (A + B + C - ln 2) <= pow2 (-158)./;s/replace (pow2 (-157)) with (\/ 182687704666362864775460604089535377456991567872)/replace (pow2 (-158)) with (\/ 365375409332725729550921208179070754913983135744)/|L6: |A + B + C - ln 2| <= 2^-158 (false), Coq Interval must fail
+exp-bound-2^-112|rocq/Taylor.v|s/^Definition EXP_K := \/ 2 ^ 111\./Definition EXP_K := \/ 2 ^ 112./|exp series (E3): claims 2^-112 |P| instead of 2^-111 |P|
+exp-terms-10|rocq/Taylor.v|s/^Definition EXP_TERMS := 11%nat\./Definition EXP_TERMS := 10%nat./|exp series (E3): one term fewer (m up to 10)
+expm1-bound-0.75|rocq/Taylor.v|s/^Definition EXPM1_K := \/ 2 ^ 114\./Definition EXPM1_K := 3 \/ 4 * \/ 2 ^ 114./|exp_m1 series (M1): claims 3/4 2^-114 |P| instead of 2^-114 |P|
+expm1-terms-12|rocq/Taylor.v|s/^Definition EXPM1_TERMS := 13%nat\./Definition EXPM1_TERMS := 12%nat./|exp_m1 series (M1): one term fewer (m up to 12)
+ln-bound-2^-115|rocq/Taylor.v|s/^Definition LN_K := \/ 2 ^ 114\./Definition LN_K := \/ 2 ^ 115./|ln series (L4): claims 2^-115 |L| instead of 2^-114 |L|
+ln-terms-19|rocq/Taylor.v|s/^Definition LN_TERMS := 20%nat\./Definition LN_TERMS := 19%nat./|ln series (L4): one term fewer (m up to 19)
+ln-tail-1|rocq/Taylor.v|s/^Definition LN_TAIL := \/ (1 - ZETA)\./Definition LN_TAIL := 1./|ln tail as the chapter writes it, zeta^20 over 21 times |z| (false for z < 0)
+sin-bound-2^-123|rocq/Taylor.v|s/^Definition SIN_K := \/ 2 ^ 122\./Definition SIN_K := \/ 2 ^ 123./|sine kernel (S2): claims 2^-123 |sin r| instead of 2^-122 |sin r|
+sin-terms-13|rocq/Taylor.v|s/^Definition SIN_TERMS := 14%nat\./Definition SIN_TERMS := 13%nat./|sine kernel (S2): one term fewer (m up to 13)
+sinhalf-bound-0.9e-3|rocq/Taylor.v|s/^Definition SIN_HALF_K := \/ 1000 \* \/ 2 ^ 106\./Definition SIN_HALF_K := 9 \/ 10000 * \/ 2 ^ 106./|sin(r over 2) in the cosine kernel: claims 0.9e-3 u^2 instead of 1e-3 u^2
+sinhalf-terms-10|rocq/Taylor.v|s/^Definition SIN_HALF_TERMS := 11%nat\./Definition SIN_HALF_TERMS := 10%nat./|sin(r over 2) in the cosine kernel: one term fewer (m up to 10)
+atan-bound-2^-125|rocq/Taylor.v|s/^Definition ATAN_K := \/ 2 ^ 120\./Definition ATAN_K := \/ 2 ^ 125./|atan series (T1): claims 2^-125 |atan t| instead of 2^-120 |atan t|
+atan-terms-8|rocq/Taylor.v|s/^Definition ATAN_TERMS := 9%nat\./Definition ATAN_TERMS := 8%nat./|atan series (T1): one term fewer (m up to 8)
 c5-inflate-1|rocq/C5.v|s/^Definition INFLATE := 1 + pow2 (-50)\./Definition INFLATE := 1./|C5: INFLATE = 1 instead of 1 + 8u
 c5-underflow-0|rocq/C5.v|s/^Definition UNDERFLOW := 6 \* pow2 (-1022)\./Definition UNDERFLOW := 0./|C5: UNDERFLOW = 0 instead of 3 eta / u
 c5-terms-n+2|rocq/C5.v|s/let terms := RN (IZR (n + 3)) in/let terms := RN (IZR (n + 2)) in/|C5: a = (n + 2)u instead of (n + 3)u'
@@ -132,7 +146,7 @@ echo "$mutants" | while IFS='|' read -r name file expr what; do
         echo "  FAIL  $name ACCEPTED ($what)"; echo x >> "$build/mutant-failures"
       else
         echo "  ok    $name rejected ($what)"
-        grep -m 2 -E '^(File|Error)' "$mdir/out.log" | sed 's/^/          rocq: /'
+        grep -B 1 -A 2 -m 1 '^Error' "$mdir/out.log" | sed 's/^/          rocq: /'
       fi ;;
   esac
 done

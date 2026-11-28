@@ -16,7 +16,7 @@ version may change the public API.
   `dd²`, of `3u²` for `dd / f64`, of `2u²` for `dd · f64` and of
   `(25/8) u²` for `√dd` in binary64 on the safe range (the constants of
   `ERROR_BOUNDS`, unchanged), and of the evaluation of `β` in step C5 of
-  `dot2_err`, and Lemma S of Chapter 11.11 (a tiny addend to a double-double), and Lemma L6 (`e ln 2`, with a certified evaluation of `ln 2` by Coq Interval), rechecked by `proofs/check.sh` and a CI job of its own.
+  `dot2_err`, and Lemma S of Chapter 11.11 (a tiny addend to a double-double), Lemma L6 (`e ln 2`, with a certified evaluation of `ln 2` by Coq Interval), and the remainders of the truncated series of Chapter 11.11 (`exp`, `exp_m1`, `ln`, `sin`, `atan`, on the intervals of the chapter; not the evaluation of the polynomials), rechecked by `proofs/check.sh` and a CI job of its own.
   Chapter 11.2, the README and the page now cite the formal proofs of the
   literature exactly (Muller & Rideau 2022, Table 1, doi:10.1145/3484514:
   the six operations other than `dd²` and `√dd`, in Coq with an unlimited

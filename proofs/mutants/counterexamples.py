@@ -212,6 +212,77 @@ r = l6_err(544, keep_q=False)
 report("l6-no-q (numerical)", r > 1 + dec(Q(2) ** -40), f"e = 544: error {float(r):.1f} u^2 |e ln 2|")
 
 
+# --- Truncated series of Chapter 11.11, rocq/Taylor.v -------------------------
+# Not exact rationals: exp, ln, sin and atan are evaluated with 120 decimal
+# digits (Decimal.exp and Decimal.ln are correctly rounded; sin and atan by
+# their series to 80 terms, far beyond 10^-120 at these arguments). The
+# polynomials are exact rationals, in the chapter's form r + r^2 Q(r) or
+# r - r^3 Q(r^2). Each case gives the largest ratio over a fine grid of the
+# interval (the extremum is at an end point) and compares with the constant.
+def series_exp(r, n):  # r + r^2 sum_{m=2}^{n} r^(m-2)/m!
+    return r + r * r * sum(r ** (m - 2) / Q(math.factorial(m)) for m in range(2, n + 1))
+
+
+def series_ln(z, n):  # z - z^2 sum_{m=2}^{n} (-z)^(m-2)/m
+    return z - z * z * sum((-z) ** (m - 2) / Q(m) for m in range(2, n + 1))
+
+
+def series_sin(r, n):  # r - r^3 sum_{m=1}^{n} (-r^2)^(m-1)/(2m+1)!
+    return r - r ** 3 * sum((-r * r) ** (m - 1) / Q(math.factorial(2 * m + 1)) for m in range(1, n + 1))
+
+
+def series_atan(a, n):  # a - a^3 sum_{m=1}^{n} (-a^2)^(m-1)/(2m+1)
+    return a - a ** 3 * sum((-a * a) ** (m - 1) / Q(2 * m + 1) for m in range(1, n + 1))
+
+
+def dsin(x):
+    return sum((-1) ** k * x ** (2 * k + 1) / math.factorial(2 * k + 1) for k in range(80))
+
+
+def datan(x):
+    return sum((-1) ** k * x ** (2 * k + 1) / (2 * k + 1) for k in range(80))
+
+
+def ratio(kind, x, n):
+    """|f(x) - P(x)| / |P(x)| (exp, ln) or / |f(x)| (sin, atan), Decimal."""
+    if kind == "exp":
+        p = dec(series_exp(x, n)); return abs(dec(x).exp() - 1 - p) / abs(p)
+    if kind == "ln":
+        p = dec(series_ln(x, n)); return abs((1 + dec(x)).ln() - p) / abs(p)
+    f = (dsin if kind == "sin" else datan)(dec(x))
+    p = dec((series_sin if kind == "sin" else series_atan)(x, n))
+    return abs(f - p) / abs(f)
+
+
+def worst(kind, rho, n):
+    pts = [rho * Q(k, 64) for k in range(-64, 65) if k != 0]
+    return max((ratio(kind, x, n), x) for x in pts)
+
+
+B = lambda e: dec(Q(2) ** e)
+cases = [  # (name, kind, rho, terms, proved constant, mutated terms, mutated constant)
+    ("exp", "exp", Q(543, 100000), 11, B(-111), 10, B(-112)),
+    ("expm1", "exp", Q(1, 64), 13, B(-114), 12, B(-114) * 3 / 4),
+    ("ln", "ln", Q(218, 10000), 20, B(-114), 19, B(-115)),
+    ("sin", "sin", Q(7854, 10000), 14, B(-122), 13, B(-123)),
+    ("sinhalf", "sin", Q(3927, 10000), 11, B(-106) / 1000, 10, B(-106) * 9 / 10000),
+    ("atan", "atan", Q(1, 64), 9, B(-120), 8, B(-125)),
+]
+for name, kind, rho, n, k, n1, k1 in cases:
+    w, x = worst(kind, rho, n)
+    report(f"{name} original (numerical)", w <= k, f"max ratio {float(w / B(-106)):.3e} u^2 <= {float(k / B(-106)):.3e} u^2")
+    report(f"{name}-bound (numerical)", w > k1, f"at x = {float(x)}: {float(w / B(-106)):.3e} u^2 > {float(k1 / B(-106)):.3e} u^2")
+    w1, x1 = worst(kind, rho, n1)
+    report(f"{name}-terms-{n1} (numerical)", w1 > k, f"at x = {float(x1)}: {float(w1 / B(-106)):.3e} u^2 > the constant")
+# The intermediate step of Theorem L as written, |tail| <= zeta^20/21 |z|,
+# fails for z < 0 (all the terms of the tail have the same sign there).
+z = -Q(218, 10000)
+tail = abs((1 + dec(z)).ln() - dec(series_ln(z, 20)))
+lit = dec(Q(218, 10000) ** 20 / 21 * abs(z))
+report("ln-tail-1 (numerical)", tail > lit, f"z = -0.0218: |tail| / (zeta^20/21 |z|) = {float(tail / lit):.4f} > 1")
+report("ln tail with 1/(1 - zeta) (numerical)", tail <= lit / (1 - dec(Q(218, 10000))), "|tail| <= zeta^20/21 |z| / (1 - zeta)")
+
+
 # --- Step C5 of dot2_err, src/kernels.rs --------------------------------------
 def c5_beta(n, e, shift=3, underflow=6.0 * 2.0**-1022, inflate=1.0 + 4.0 * 2.0**-52):
     a = float(n + shift) * 2.0**-53
