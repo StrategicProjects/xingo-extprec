@@ -62,6 +62,7 @@ operation returns exactly the rounded value of the model.
 | `dd / f64`, Algorithm D1 (11.2), `3u²` | `rocq/D1.v` | `\|z_h + z_l − x/y\| ≤ 3·2⁻¹⁰⁶ \|x/y\|`; `π_ℓ`, `δ_h`, `δ'` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | as for M1 |
 | `√dd`, Algorithm R (11.2), `25/8 u²` | `rocq/R.v`, `gappa/r_*.g` | `\|z_h + z_l − √x\| ≤ (25/8)·2⁻¹⁰⁶ √x`; `ρ₁`, `2 s_h` and the final Fast2Sum are exact; `z_h = RN(z_h + z_l)`; all intermediates `≤ 2⁹⁶⁵` | `x_h`, `x_l` binary64, `x_h = RN(x_h + x_l)`, `2⁻⁴⁸⁰ ≤ x_h ≤ 2⁴⁸⁰` |
 | Lemma S (11.11, (C5)): a tiny addend to a dd | `rocq/S.v` | A1 with `\|b\| ≤ 2⁻¹⁰u\|a_h\|` returns `s_h = a_h`, `s_ℓ = b` and `\|z_h + z_l − (a + b)\| ≤ u²\|a_h\|(1 + 2⁻⁹)` | `a_h`, `a_ℓ`, `b` binary64, `a_h = RN(a_h + a_ℓ)`; no lower bound on `a_h`; overflow excluded (every value is at most `2\|a_h\|`) |
+| Lemma L6 (11.11): `e ln 2` — **arithmetic only** | `rocq/L6.v` | for every real `L` with `\|A + B + C − L\| ≤ 2⁻¹⁵⁷`: `\|s + v − e L\| ≤ (1 + 2⁻⁴⁰)u²\|e L\|`; `a`, `q`, the Fast2Sum and the final 2Sum exact | `e` integer, `1 ≤ \|e\| ≤ 2047`; binary64. **Not proved:** that `ln 2` is such an `L` (checked numerically only; needs Coq Interval, pending) |
 | `dot2_err`, step C5 (11.5) | `rocq/C5.v` | `(n + 3)u / (1 − (2n + 5)u) · e + nη/2 ≤ β` for the `β` computed by `result_with_bound`; `a`, `1 − 2a`, `δ` exact or bounded by `2⁵²` | `n` integer, `1 ≤ n`, `n + 3 < 2⁵²`; `e` real, `e ≥ 0` |
 
 Notes.
@@ -105,6 +106,16 @@ whole safe range for M3, M1, D1 and R (the underflow of the low-order steps
 is a case of each proof), rechecked by `check.sh` with mutations. What they
 do not cover: A1, A2, M2 and D2 rest on the proofs of Muller & Rideau in the
 unlimited-exponent model only.
+
+**Lemma L6 is not machine-checked as a statement about `ln 2`.** Its
+arithmetic is: the theorem holds for any real `L` within `2⁻¹⁵⁷` of
+`A + B + C`. The remaining step, `|A + B + C − ln 2| ≤ 2⁻¹⁵⁷`, needs a
+certified bound on `ln 2` (Coq Interval, `coq-interval` 4.11.5), which could
+not be installed because its distribution server
+(`coqinterval.gitlabpages.inria.fr`) answered HTTP 503; it is checked
+numerically in `mutants/counterexamples.py` (the gap is about `2⁻¹⁵⁷·³`).
+The same tool is needed for the Taylor remainders and the table entries of
+Chapter 11.11, which are not started.
 
 ## How the proofs are built
 
@@ -202,6 +213,8 @@ tests of the crate remain the bridge between the code and the model.
 | `d1-no-xl` | step 2 of D1 without `x_l` | Rocq (the proof script no longer applies) | error `≈ 7·10¹⁵ u²` |
 | `s-bound-half` | Lemma S claims `u²\|a_h\|/2` (`S_K = 1/2`) | Rocq (needs `S_K ≥ 1 + 2⁻⁹`) | error `0.98u²\|a_h\|` |
 | `s-no-al` | step 2 of A1 without `a_ℓ` | Rocq (the proof script no longer applies) | error `≈ 9·10¹⁵ u²\|a_h\|` |
+| `l6-bound-quarter` | L6 claims `u²\|e L\|/4` (`L6_K = 1/4`) | Rocq (needs `L6_K ≥ 1 + 2⁻⁴⁰`) | `e = 1523`: `0.48u²` (numerical, 120 digits of `ln 2`) |
+| `l6-no-q` | L6 without the 2Prod error `q` | Rocq (the proof script no longer applies) | `e = 544`: `695u²` (numerical) |
 | `c5-inflate-1` | `INFLATE = 1` | Rocq (needs `INFLATE ≥ 1 + 8u`) | `n = 527222` |
 | `c5-underflow-0` | `UNDERFLOW = 0` | Rocq (needs `UNDERFLOW ≥ 3η/u`) | `n = 1`, `e = 0` |
 | `c5-terms-n+2` | `a = (n + 2)u` | Rocq (the proof script no longer applies) | `n = 1`, `e = 1` |

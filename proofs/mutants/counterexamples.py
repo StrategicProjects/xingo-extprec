@@ -168,6 +168,49 @@ r = s_err(ah, al, b, keep_al=False)
 report("s-no-al", r > 1 + Q(2) ** -9, f"same input: {float(r):.3e} u^2 |a_h|")
 
 
+# --- Lemma L6 (e ln 2), Chapter 11.11 -----------------------------------------
+# Not exact rationals: ln 2 is evaluated with 120 decimal digits. The bound
+# |A + B + C - ln 2| <= 2^-157 that the Rocq proof (rocq/L6.v) takes as a
+# hypothesis is also only checked here, numerically.
+from decimal import Decimal, getcontext
+
+getcontext().prec = 120
+LN2 = Decimal(2).ln()
+LA = float.fromhex("0x1.62e42fefa3800p-1")
+LB = float.fromhex("0x1.ef35793c76730p-45")
+LC = float.fromhex("0x1.f97b57a079a19p-103")
+
+
+def dec(q):
+    return Decimal(q.numerator) / Decimal(q.denominator)
+
+
+def l6(e, keep_q=True):
+    e = float(e)
+    a = e * LA
+    p = e * LB
+    q = math.fma(e, LB, -p)
+    s = a + p
+    t = p - (s - a)
+    ec = e * LC
+    w = q + ec if keep_q else ec
+    v = t + w
+    return dec(Q(s) + Q(v))
+
+
+def l6_err(e, keep_q=True):
+    return abs(l6(e, keep_q) - Decimal(e) * LN2) / abs(Decimal(e) * LN2) / dec(U * U)
+
+
+d = abs(dec(Q(LA) + Q(LB) + Q(LC)) - LN2)
+report("L6 hypothesis (numerical)", d <= dec(Q(2) ** -157), f"|A + B + C - ln 2| = {float(d):.3e} <= 2^-157")
+r = l6_err(1523)
+report("L6 original (numerical)", r <= 1 + dec(Q(2) ** -40), f"e = 1523: error {float(r):.4f} u^2 |e ln 2|")
+report("l6-bound-quarter (numerical)", r > Decimal(1) / 4, "same e: error > u^2 |e ln 2| / 4")
+r = l6_err(544, keep_q=False)
+report("l6-no-q (numerical)", r > 1 + dec(Q(2) ** -40), f"e = 544: error {float(r):.1f} u^2 |e ln 2|")
+
+
 # --- Step C5 of dot2_err, src/kernels.rs --------------------------------------
 def c5_beta(n, e, shift=3, underflow=6.0 * 2.0**-1022, inflate=1.0 + 4.0 * 2.0**-52):
     a = float(n + shift) * 2.0**-53

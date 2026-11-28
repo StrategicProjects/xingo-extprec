@@ -233,6 +233,15 @@
 //! (as `|s| ≥ 0.69|e|`). Two roundings remain:
 //! `q + eC`, at most `u · 2⁻⁹³|s|`, and `t + (…)`, at most `u|v| ≤ u²|s|(1 +
 //! 2⁻⁴¹)`; the parts of `ln 2` beyond `C` weigh `2¹¹ · 2⁻¹⁴⁸`. ∎
+//! *Partly machine-checked* (Rocq + Flocq, `proofs/rocq/L6.v` in the
+//! repository, D-0173): for every integer `e`, `1 ≤ |e| ≤ 2047`, and every
+//! real `L` with `|A + B + C − L| ≤ 2⁻¹⁵⁷`, the computed `s + v` is within
+//! `(1 + 2⁻⁴⁰)u²|e L|` of `e L`, and `a`, `q`, the Fast2Sum and the final 2Sum
+//! are exact, in binary64. That `L = ln 2` satisfies the hypothesis
+//! (`|A + B + C − ln 2| ≈ 2⁻¹⁵⁷·³`) is checked numerically only: proving it
+//! needs a certified evaluation of `ln 2` (Coq Interval), not yet installed
+//! because its distribution server was unavailable. Over all 4 094 values
+//! of `e`, the largest error measured is `0,48u²`.
 //!
 //! **Theorem L.** `ε(ln) ≤ 6.7` for all `x ∈ dd`, `0 < x < ∞`, with
 //! `ln x ≠ 0` (`ln 1 = +0` exactly).
