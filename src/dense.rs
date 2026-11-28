@@ -44,7 +44,15 @@
 //! K8. \[`solve_unit_lower_t`, Algorithm W.\] For `j = n_c − 1, …, 0`:
 //!     `y_j ← y_j ⊖ (D(L[o..n_c, j], y[o..n_c]) ⊕ D(L[n_c.., j],
 //!     y[n_c..]))`, with `D` the kernel `dot4` of Chapter 11.5 (step B4)
-//!     on SIMD registers (step W2 of Chapter 11.6).
+//!     on SIMD registers (step W2 of Chapter 11.6). The kernel reaches the
+//!     loop as a closure, and that closure is `#[inline(always)]` like
+//!     everything else inside `pulp`'s `vectorize` (Chapter 11.6, "The
+//!     vector arithmetic"): left out of line it is compiled without the
+//!     target features, and on x86 every AVX2 intrinsic in it becomes a
+//!     function call. Until task DD8 it was not marked, and K8 ran
+//!     2.1–3.5× *slower* than the generic loop on AVX2 (Xeon E5-2699 v4),
+//!     which made whole solves 1.5–1.9× slower than with `NaiveDense`. On
+//!     `aarch64` NEON is part of the base target, so nothing changed there.
 //! K9. \[`solve_min_rows`.\] [`SOLVE_MIN_ROWS`]: the supernodes of
 //!     `SupernodalLdl` with at least that many rows are solved through
 //!     K7–K8 (step S0′ of Chapter 5.17), the others by the generic loops.
@@ -383,7 +391,14 @@ impl DenseKernel<DoubleDouble> for DdDense {
         y: &mut [DoubleDouble],
     ) {
         check_solve(l, skip, y);
-        dispatch!(|lanes| solve_backward(l, skip, y, |a, b| crate::simd::dot4(lanes, a, b)));
+        // Inlined, or it is compiled without the target features (step K8).
+        dispatch!(|lanes| solve_backward(
+            l,
+            skip,
+            y,
+            #[inline(always)]
+            |a, b| crate::simd::dot4(lanes, a, b)
+        ));
         solve_backward(l, skip, y, crate::kernels::reference::dot4);
     }
 }
