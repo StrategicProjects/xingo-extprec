@@ -800,6 +800,12 @@
 //! two shifted forms, `atan(c)` at 144 points, and 1 408 bits of `2/π`
 //! and 320 of `π/4`. A unit test checks each entry, bit for bit, against
 //! `dashu-float` and against the independent enclosures of the tests.
+//! *Machine-checked* (Coq Interval, `proofs/rocq/Tables.v` in the
+//! repository, generated from this file and compared with it by
+//! `proofs/check.sh`, D-0173): every double-double entry within `u²(1 + u)`
+//! of its value, the three parts of `ln 2/64` within `2⁻¹⁶⁶`, and the words
+//! of `2/π` and `π/4` the floors stated (the bound used, not that each entry
+//! is the nearest double-double).
 //!
 //! ## References
 //! Muller, *Elementary Functions: Algorithms and Implementation*, 3rd ed.

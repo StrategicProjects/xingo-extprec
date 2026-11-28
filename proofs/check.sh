@@ -9,12 +9,25 @@
 #      and C5.v (the bound of step C5 of dot2_err), and that the theorems depend on no
 #      assumption besides the standard axioms of Rocq's real numbers.
 #   3. Every mutant (a wrong constant or a wrong step) must be REJECTED.
+#   Before 2, tools/gen_tables.py regenerates rocq/Tables.v from
+#   src/elementary/tables.rs; the committed file must be identical (so the
+#   table statements cannot go stale). Needs python3.
 #
 # Exit status 0 only if every proof is accepted and every mutant rejected.
+# With --quick, steps 1-2 only (no mutants, no counterexamples).
 # Needs `gappa` (1.8.x) and `rocq` (9.x) with Flocq and the Gappa support
 # library on PATH, or an opam switch named by XINGO_PROOFS_SWITCH (default
 # `xingo-proofs`). Scratch files go to proofs/_build (git-ignored).
 set -u
+
+# Modes: full (default; CI) and --quick (the proofs, the staleness check of
+# Tables.v and the axioms, without the mutants and the counterexamples).
+mode=full
+case "${1:-}" in
+  --quick) mode=quick ;;
+  "") ;;
+  *) echo "usage: check.sh [--quick]" >&2; exit 2 ;;
+esac
 
 here=$(cd "$(dirname "$0")" && pwd)
 build="$here/_build"
@@ -56,15 +69,31 @@ for g in m3_normal m3_underflow r_normal_normal r_exact_normal r_normal_underflo
   fi
 done
 
+tables_rs="$here/../src/elementary/tables.rs"
+gen_tables() { # gen_tables <tables.rs> <L6.v> <out>
+  python3 -I "$here/tools/gen_tables.py" "$1" "$2" > "$3" 2> "$3.err"
+}
+echo "== tables: rocq/Tables.v against src/elementary/tables.rs"
+if gen_tables "$tables_rs" "$here/rocq/L6.v" "$build/Tables.gen.v"; then
+  if cmp -s "$build/Tables.gen.v" "$here/rocq/Tables.v"; then
+    ok "rocq/Tables.v is the generator's output for the current tables.rs and L6.v"
+  else
+    bad "rocq/Tables.v is stale: run python3 -I tools/gen_tables.py ../src/elementary/tables.rs rocq/L6.v > rocq/Tables.v"
+    diff "$here/rocq/Tables.v" "$build/Tables.gen.v" | head -n 10
+  fi
+else
+  bad "tools/gen_tables.py"; cat "$build/Tables.gen.v.err"
+fi
+
 cp "$here"/rocq/*.v "$build/"
 allowed='ClassicalDedekindReals.sig_not_dec ClassicalDedekindReals.sig_forall_dec FunctionalExtensionality.functional_extensionality_dep Classical_Prop.classic classic'
-for v in Model M3 Lemmas M1 D1 R S L6 Taylor C5; do
+for v in Model M3 Lemmas M1 D1 R S L6 Taylor Tables C5; do
   if compile "$build" "$v.v" > "$build/$v.log" 2>&1; then
     extra=""
     for a in $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_.]*\) :.*/\1/p' "$build/$v.log"); do
       case " $allowed " in *" $a "*) ;; *)
         # The specifications of the primitive 63-bit integers of the Rocq
-        # kernel, which Coq Interval computes with (L6.v, Taylor.v).
+        # kernel, which Coq Interval computes with (L6.v, Taylor.v, Tables.v).
         case "$a" in PrimInt63.*|Uint63Axioms.*) ;; *) extra="$extra $a" ;; esac ;;
       esac
     done
@@ -74,6 +103,7 @@ for v in Model M3 Lemmas M1 D1 R S L6 Taylor C5; do
   fi
 done
 
+if [ "$mode" = full ]; then
 # Mutants: <name>|<file>|<sed expression>|<what is wrong>
 echo "== mutants (each must be rejected)"
 mutants='m3-bound-2.5u2|gappa/m3_normal.g|s/\[-3b-106,3b-106\]/[-5b-107,5b-107]/|M3: claims 2.5u^2 instead of 3u^2
@@ -103,6 +133,7 @@ sinhalf-bound-0.9e-3|rocq/Taylor.v|s/^Definition SIN_HALF_K := \/ 1000 \* \/ 2 ^
 sinhalf-terms-10|rocq/Taylor.v|s/^Definition SIN_HALF_TERMS := 11%nat\./Definition SIN_HALF_TERMS := 10%nat./|sin(r over 2) in the cosine kernel: one term fewer (m up to 10)
 atan-bound-2^-125|rocq/Taylor.v|s/^Definition ATAN_K := \/ 2 ^ 120\./Definition ATAN_K := \/ 2 ^ 125./|atan series (T1): claims 2^-125 |atan t| instead of 2^-120 |atan t|
 atan-terms-8|rocq/Taylor.v|s/^Definition ATAN_TERMS := 9%nat\./Definition ATAN_TERMS := 8%nat./|atan series (T1): one term fewer (m up to 8)
+tables-K-quarter|rocq/Tables.v|s/^Definition TABLE_K := \/ 2 ^ 106 \* (1 + \/ 2 ^ 53)\./Definition TABLE_K := \/ 2 ^ 108./|tables: claims u^2 over 4 instead of u^2 (1 + u) for every entry
 c5-inflate-1|rocq/C5.v|s/^Definition INFLATE := 1 + pow2 (-50)\./Definition INFLATE := 1./|C5: INFLATE = 1 instead of 1 + 8u
 c5-underflow-0|rocq/C5.v|s/^Definition UNDERFLOW := 6 \* pow2 (-1022)\./Definition UNDERFLOW := 0./|C5: UNDERFLOW = 0 instead of 3 eta / u
 c5-terms-n+2|rocq/C5.v|s/let terms := RN (IZR (n + 3)) in/let terms := RN (IZR (n + 2)) in/|C5: a = (n + 2)u instead of (n + 3)u'
@@ -154,6 +185,42 @@ if [ -f "$build/mutant-failures" ]; then
   failures=$((failures + $(wc -l < "$build/mutant-failures")))
 fi
 
+# Mutants of the sources of Tables.v: <name>|<tables.rs or L6.v>|<sed>|<what>.
+# Each must be caught: either the generator refuses, or its output differs
+# from rocq/Tables.v (the staleness check above) and Rocq rejects it.
+echo "== mutants of the tables (each must be caught)"
+tmutants='tab-hi-ulp|tables.rs|s/0x3ff0_e3ec_32d3_d1a2/0x3ff0_e3ec_32d3_d1a3/|EXP2_64[5]: hi one ulp too large
+tab-lo-sign|tables.rs|s/0x3c9e_d22a_bd9c_91bc/0xbc9e_d22a_bd9c_91bc/|ATAN_C[143]: the sign of lo flipped
+tab-meaning|tables.rs|s#^/// `2^(j/64)`, `j = 0, …, 63` (Algorithm E).#/// `2^(j/32)`, `j = 0, …, 63` (Algorithm E).#|EXP2_64: the comment names another value
+tab-l6-c|L6.v|s/^Definition C := IZR 8892529970223641 \* pow2 (-155)\./Definition C := IZR 8892529970223643 * pow2 (-155)./|L6.v: C is no longer LN2_SPLIT[2]'
+echo "$tmutants" | while IFS='|' read -r name file expr what; do
+  mdir="$build/mutant-$name"
+  mkdir -p "$mdir"
+  cp "$tables_rs" "$mdir/tables.rs"; cp "$here/rocq/L6.v" "$mdir/L6.v"
+  sed "$expr" "$mdir/$file" > "$mdir/$file.new" && mv "$mdir/$file.new" "$mdir/$file"
+  case "$file" in tables.rs) orig="$tables_rs" ;; *) orig="$here/rocq/L6.v" ;; esac
+  if cmp -s "$orig" "$mdir/$file"; then
+    echo "  FAIL  $name: the mutation did not apply ($what)"; echo x >> "$build/tmutant-failures"; continue
+  fi
+  if ! gen_tables "$mdir/tables.rs" "$mdir/L6.v" "$mdir/Tables.v"; then
+    echo "  ok    $name refused by the generator ($what)"
+    sed 's/^/          gen: /' "$mdir/Tables.v.err" | head -n 2
+    continue
+  fi
+  if cmp -s "$mdir/Tables.v" "$here/rocq/Tables.v"; then
+    echo "  FAIL  $name not seen by the staleness check ($what)"; echo x >> "$build/tmutant-failures"; continue
+  fi
+  if (cd "$mdir" && $RUN rocq compile Tables.v > out.log 2>&1); then
+    echo "  FAIL  $name: stale, and the regenerated Tables.v is ACCEPTED ($what)"; echo x >> "$build/tmutant-failures"
+  else
+    echo "  ok    $name: stale, and the regenerated Tables.v is rejected ($what)"
+    grep -B 1 -A 2 -m 1 '^Error' "$mdir/out.log" | sed 's/^/          rocq: /'
+  fi
+done
+if [ -f "$build/tmutant-failures" ]; then
+  failures=$((failures + $(wc -l < "$build/tmutant-failures")))
+fi
+
 echo "== counterexamples to the mutated statements (exact rationals)"
 if command -v python3 >/dev/null 2>&1 && python3 -I -c 'import math; math.fma' 2>/dev/null; then
   python3 -I "$here/mutants/counterexamples.py" || failures=$((failures + 1))
@@ -161,9 +228,12 @@ else
   echo "  skipped: needs python3 >= 3.13 (math.fma)"
 fi
 
+else
+  echo "== quick mode: mutants and counterexamples skipped (run without --quick for them)"
+fi
 echo "== $(( $(date +%s) - start )) s"
 if [ "$failures" -ne 0 ]; then
   echo "FAILED: $failures check(s)"
   exit 1
 fi
-echo "all proofs accepted, all mutants rejected"
+if [ "$mode" = full ]; then echo "all proofs accepted, all mutants rejected"; else echo "all proofs accepted (quick: mutants not run)"; fi

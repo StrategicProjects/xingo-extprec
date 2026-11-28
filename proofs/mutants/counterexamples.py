@@ -283,6 +283,44 @@ report("ln-tail-1 (numerical)", tail > lit, f"z = -0.0218: |tail| / (zeta^20/21 
 report("ln tail with 1/(1 - zeta) (numerical)", tail <= lit / (1 - dec(Q(218, 10000))), "|tail| <= zeta^20/21 |z| / (1 - zeta)")
 
 
+# --- Tables of Chapter 11.11, rocq/Tables.v ----------------------------------
+# Numerical (120 digits); the entries are read from src/elementary/tables.rs.
+import re
+import struct
+from pathlib import Path
+
+TABLES = (Path(__file__).resolve().parents[2] / "src" / "elementary" / "tables.rs").read_text(encoding="utf-8")
+
+
+def table(name):
+    body = re.search(rf"const {name}: [^=]+= \[(.*?)\];", TABLES, re.S).group(1)
+    body = re.sub(r"//[^\n]*", "", body)
+    nums = [int(h.replace("_", ""), 0) for h in re.findall(r"0x[0-9a-fA-F_]+|\b\d+\b", body)]
+    return list(zip(nums[::2], nums[1::2]))
+
+
+def bits(b):
+    return Q(*struct.unpack("<d", struct.pack("<Q", b))[0].as_integer_ratio())
+
+
+def table_ratio(hi, lo, c):
+    return abs(dec(bits(hi) + bits(lo)) / c - 1) / dec(U * U)
+
+
+hi, lo = table("LN_C")[29]
+r = table_ratio(hi, lo, (1 + Decimal(11) / 64).ln())
+report("tables original LN_C[29] (numerical)", r <= 1 + dec(U), f"ln(1 + 11/64): error {float(r):.3f} u^2")
+report("tables-K-quarter (numerical)", r > Decimal(1) / 4, "same entry: error > u^2/4")
+hi, lo = table("EXP2_64")[5]
+r = table_ratio(hi + 1, lo, (Decimal(5) / 64 * LN2).exp())
+report("tab-hi-ulp (numerical)", r > 1 + dec(U), f"EXP2_64[5] with hi + 1 ulp: error {float(r):.3e} u^2")
+hi, lo = table("ATAN_C")[143]
+PI = 16 * datan(Decimal(1) / 5) - 4 * datan(Decimal(1) / 239)
+c = dec(Q(4) * (1 + Q(31, 32)))
+r = table_ratio(hi, lo ^ (1 << 63), PI / 2 - datan(1 / c))
+report("tab-lo-sign (numerical)", r > 1 + dec(U), f"ATAN_C[143] with lo negated: error {float(r):.3e} u^2")
+
+
 # --- Step C5 of dot2_err, src/kernels.rs --------------------------------------
 def c5_beta(n, e, shift=3, underflow=6.0 * 2.0**-1022, inflate=1.0 + 4.0 * 2.0**-52):
     a = float(n + shift) * 2.0**-53
