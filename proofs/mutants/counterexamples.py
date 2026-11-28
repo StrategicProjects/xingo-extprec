@@ -110,6 +110,32 @@ r = d1_relerr(xh, xl, y, keep_xl=False)
 report("d1-no-xl", r > 3, f"same input: {float(r):.3e} u^2")
 
 
+# --- Algorithm R (square root of a dd), src/dd.rs -----------------------------
+def r_alg(xh, xl, keep_xl=True):
+    sh = math.sqrt(xh)
+    r1 = math.fma(-sh, sh, xh)
+    r2 = xl + r1 if keep_xl else r1
+    sl = r2 / (2.0 * sh)
+    zh = sh + sl
+    z = zh - sh
+    return zh, sl - z
+
+
+def r_exceeds(xh, xl, c, keep_xl=True):
+    """|z - sqrt(x)| > c sqrt(x), decided exactly by comparing squares."""
+    zh, zl = r_alg(xh, xl, keep_xl)
+    z, x = Q(zh) + Q(zl), Q(xh) + Q(xl)
+    return z * z > (1 + c) ** 2 * x or z * z < (1 - c) ** 2 * x
+
+
+xh = float.fromhex("0x1.00008ec124366p+0")
+xl = float.fromhex("-0x1.ff7b3c9a15502p-54")
+assert xh + xl == xh
+report("R original", not r_exceeds(xh, xl, Q(25, 8) * U * U), "error <= 25/8 u^2 (about 3.11 u^2)")
+report("r-bound-3u2", r_exceeds(xh, xl, 3 * U * U), "same input: error > 3 u^2")
+report("r-no-xl", r_exceeds(xh, xl, Q(25, 8) * U * U, keep_xl=False), "same input: error > 25/8 u^2")
+
+
 # --- Step C5 of dot2_err, src/kernels.rs --------------------------------------
 def c5_beta(n, e, shift=3, underflow=6.0 * 2.0**-1022, inflate=1.0 + 4.0 * 2.0**-52):
     a = float(n + shift) * 2.0**-53

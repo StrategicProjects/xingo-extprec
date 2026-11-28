@@ -13,7 +13,8 @@ version may change the public API.
   [#2](https://github.com/StrategicProjects/xingo-extprec/issues/2)):
   the directory `proofs/` of the repository (not in the package) holds
   Rocq + Flocq proofs, with Gappa certificates, of the bound `3u²` of
-  `dd²`, of `3u²` for `dd / f64` and of `2u²(1 + 2⁻³⁷)` for `dd · f64` in
+  `dd²`, of `3u²` for `dd / f64`, of `(25/8) u²` for `√dd` and of
+  `2u²(1 + 2⁻³⁷)` for `dd · f64` in
   binary64 on the safe range, and of the evaluation of `β` in step C5 of `dot2_err`, rechecked
   by `proofs/check.sh` and a CI job of its own. `ERROR_BOUNDS` is
   unchanged: the `2u²` of `dd · f64` stays the literature's value, and

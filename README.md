@@ -216,7 +216,7 @@ arithmetic.
 | `dd²` | DWPow2 | `3u²` | Hubrecht & Melquiond 2026 (Gappa, binary64); machine-checked here on the safe range |
 | `dd / f64` | DWDivFP3 | `3u²` | Joldes, Muller & Popescu 2017 (machine-checked here on the safe range) |
 | `dd / dd` | DWDivDW2 | `15u² + 56u³` | Joldes, Muller & Popescu 2017 |
-| `√dd` | SQRTDWtoDW | `25/8 u²` | Lefèvre, Louvet, Muller, Picot & Rideau 2023 |
+| `√dd` | SQRTDWtoDW | `25/8 u²` | Lefèvre, Louvet, Muller, Picot & Rideau 2023 (machine-checked here on the safe range) |
 
 Each `units_of_u2` of `ERROR_BOUNDS` is an `f64` at least the full
 expression above, so that `units_of_u2 · u²` is itself a rigorous bound:
@@ -379,7 +379,8 @@ What is still open in 0.2. The ones that can be closed have an issue.
    The exceptions are in the repository's
    [`proofs/`](https://github.com/StrategicProjects/xingo-extprec/tree/main/proofs)
    (not in the package), checked by Rocq with Flocq and Gappa: the
-   bounds `3u²` of `dd²` and of `dd / f64` and the bound of `dd · f64` in
+   bounds `3u²` of `dd²` and of `dd / f64`, `(25/8) u²` of `√dd` and the
+   bound of `dd · f64` in
    binary64 on the safe range, and the evaluation of `β` in `dot2_err` (step C5). For
    `dd · f64` the machine-checked constant is `2u²(1 + 2⁻³⁷)`, slightly
    above the `2u²` of the table; closing the exact value is in progress.
