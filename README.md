@@ -427,8 +427,7 @@ What is still open in 0.2. The ones that can be closed have an issue.
    another of order 16 525 (fit2p). A bound for the general large case
    is still open ([#4](https://github.com/StrategicProjects/xingo-extprec/issues/4)).
 5. **Costs on x86_64 were measured on a shared machine only** (the Xeon of
-   "Measured cost"), and there the solves of `DdDense` are slower than
-   those of the generic kernel; the idle figures are of an Apple M2 Pro.
+   "Measured cost"); the idle figures are of an Apple M2 Pro.
 
 ## Measured cost
 
@@ -448,9 +447,18 @@ default), alternated; each cell is the median of the three rounds.
 | … `axpy`, `gemm_sub`, `dot2_err` | 1.59–1.88×, 1.62–1.80×, 1.27–1.34× | 2.5–3.9×, 3.3–3.8×, 2.3–6.6× |
 | `dot2` (SIMD) against the naive `f64` dot product, `n ≥ 1 024` | 0.80–0.91× the time | 0.89–1.06× the time |
 | supernodal LDLᵀ factorization in double-double, `DdDense` over the generic kernel | 1.47–1.68× faster (1.00× when the factorization is simplicial) | 2.1–3.3× faster (0.94× simplicial) |
-| … the solves, `DdDense` over the generic kernel | 1.40–1.84× faster | 1.5–1.9× *slower* |
-| double-double over `f64`: LDLᵀ factorization / solve (`DdDense`) | 6.2–11× / 6.2–9.2× | 6.3–8.9× / 19–43× |
+| … the solves, `DdDense` over the generic kernel | 1.40–1.84× faster | 1.6–3.7× faster (until the fix below, 1.4–2.0× *slower*) |
+| double-double over `f64`: LDLᵀ factorization / solve (`DdDense`) | 6.2–11× / 6.2–9.2× | 6.3–8.9× / 5.6–9.0× |
 | double-double over `f64`: LU factorization / FTRAN | 1.65–2.0× / 5.2–8.3× | 2.2–3.3× / 7.0–14× |
+
+The Xeon solve rows were measured again on 2026-11-28 (five rounds of
+`dd_bench ldl`, alternated with a build of 0.2.0; the same shared machine,
+load average 2.7–4.1), after a fix: in 0.2.0 the backward half of the
+supernode solve of `DdDense` (step K8 of Chapter 11.7) ran its `dot4`
+through a closure that the compiler kept out of line, compiled without
+AVX2 and FMA, so every vector instruction in it became a function call.
+The fix changes no bit of any result (step K8 of Chapter 11.7); NEON was
+not affected.
 
 The extra 2Sum that 0.1.0 added to `dot2_err` (step C5 of Chapter 11.5,
 which tests the error term of the last 2Sum for overflow) costs

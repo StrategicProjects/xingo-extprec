@@ -7,6 +7,18 @@ version may change the public API.
 
 ## [Unreleased]
 
+### Fixed
+
+* `DdDense`: on x86_64 with AVX2 the backward half of the supernode solve
+  (`solve_unit_lower_t`, step K8 of Chapter 11.7) ran its `dot4` through a
+  closure left out of line, compiled without the target features, so each
+  AVX2 intrinsic in it was a function call; the whole solves of
+  `SupernodalLdl<DoubleDouble, DdDense>` were 1.4–2.0× *slower* than with
+  `NaiveDense`. The closure is now `#[inline(always)]`: on a shared Xeon
+  E5-2699 v4 they are 1.6–3.7× faster than with `NaiveDense` (2.4–7× faster
+  than before). Same bits; NEON and the scalar build unchanged (issue
+  [#8](https://github.com/StrategicProjects/xingo-extprec/issues/8)).
+
 ### Documentation
 
 * Chapter 11.11, Theorem L: the remainder of the series of `ln` after
