@@ -86,13 +86,12 @@ Notes.
   remainder, whose derivative is a geometric remainder, for `ln` and `atan`;
   the alternating bounds `sin_bound` of the standard library for `sin`; the
   last inequality, in `a = |x|` over `[0, ρ]`, by Coq Interval with
-  big-integer floats. **Finding:** the intermediate step of Theorem L, "the
-  remainder after `m = 20` is below `ζ²⁰/21·|z|`", is false for `z < 0` (the
-  tail is not alternating there; at `z = −ζ` it is `1.0213` times that
-  value). What is proved is `ζ²⁰/(21(1 − ζ))·|z|` (`ln_series_tail`), and
-  the final `2⁻¹¹⁴|L|` holds (`ln_series`), so the bound of Theorem L does
-  not change. The chapter is left as written (V03: findings are reported,
-  not fixed).
+  big-integer floats. The intermediate step of Theorem L is
+  `ζ²⁰/(21(1 − ζ))·|z|` (`ln_series_tail`); the chapter first wrote
+  `ζ²⁰/21·|z|`, false for `z < 0` (the tail does not alternate there; at
+  `z = −ζ` it is `1.0213` times that value), and was corrected after this
+  proof. The final `2⁻¹¹⁴|L|` (`ln_series`) and the bound of Theorem L were
+  not affected.
 * **C5, overflow.** If `RN(δ e)`, the sum or the product overflows, IEEE 754
   returns `+∞` and `β = +∞`, so the bound holds; that step is argued on paper,
   not in Rocq.
@@ -246,7 +245,7 @@ tests of the crate remain the bridge between the code and the model.
 | `expm1-terms-12` | M1 with 12 terms | Coq Interval | `r = −1/64`: `2.8u²\|P\|` (numerical) |
 | `ln-bound-2^-115` | L4 claims `2⁻¹¹⁵\|L\|` | Coq Interval | `z = −0.0218`: `0.0023u²\|L\|` (`0.59·2⁻¹¹⁴`, numerical) |
 | `ln-terms-19` | L4 with 19 terms | Coq Interval | `z = −0.0218`: `0.11u²\|L\|` (numerical) |
-| `ln-tail-1` | the tail bound as the chapter writes it, `ζ²⁰/21·\|z\|` | Rocq (needs `LN_TAIL ≥ 1/(1 − ζ)`) | `z = −0.0218`: the tail is `1.0213` times that bound (numerical) |
+| `ln-tail-1` | the tail bound without `1/(1 − ζ)` (the chapter's first wording), `ζ²⁰/21·\|z\|` | Rocq (needs `LN_TAIL ≥ 1/(1 − ζ)`) | `z = −0.0218`: the tail is `1.0213` times that bound (numerical) |
 | `sin-bound-2^-123` | S2 claims `2⁻¹²³\|sin r\|` | Coq Interval | `r = 0.7854`: `7.8·10⁻⁶u²` (`0.51·2⁻¹²²`, numerical) |
 | `sin-terms-13` | S2 with 13 terms | Coq Interval | `r = 0.7854`: `0.012u²` (numerical) |
 | `sinhalf-bound-0.9e-3` | `sin(r/2)` claims `0.9·10⁻³u²` | Coq Interval | `h = 0.3927`: `0.97·10⁻³u²` (numerical) |

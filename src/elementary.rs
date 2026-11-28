@@ -263,9 +263,10 @@
 //! − z²Q` are at most `(1 − ζ/2)⁻¹` and `ζ/2(1 − ζ/2)⁻¹ ≤ 0.008`: `ε(L) ≤ 3.09`.
 //! For `j ≠ 0`, `ε(z) = 3` (D1): `E = 4.28`, `ε(Q) ≤ 3.26`, `ε(z²) ≤ 9`,
 //! `ε(z²Q) ≤ 16.3`, weights `1.011` and `0.011`: `ε(L) ≤ 1.011 · 3 + 0.011 ·
-//! 16.3 + 3 = 6.22`. The remainder after `m = 20` is below `ζ²⁰/21 · |z| <
-//! 2⁻¹¹⁴|L|` (at most `0.004`, inside the `6.22`: the sum before rounding up
-//! is `6.212`). (ii) *`ln y`.* `LNC_j` and `L` have the same sign (but for
+//! 16.3 + 3 = 6.22`. The remainder after `m = 20` is below `ζ²⁰/(21(1 − ζ))
+//! · |z| < 2⁻¹¹⁴|L|` (the factor `1/(1 − ζ)` is for `z < 0`, where the tail
+//! does not alternate; machine-checked, `proofs/rocq/Taylor.v`): at most
+//! `0.004`, inside the `6.22` (the sum before rounding up is `6.212`). (ii) *`ln y`.* `LNC_j` and `L` have the same sign (but for
 //! `|d| ≤ u`, where the weights exceed 1 by `2⁻⁴⁵`); the weight of `L` is
 //! largest for `j = ±1`, `0.496` and `0.504`: `ε(ln y) ≤ 3 + 0.496 + 0.504 ·
 //! 6.22 = 6.63`. (iii) *Cancelling cases.* `|ln x| = |ln(2y)|` or `|ln(y/2)|

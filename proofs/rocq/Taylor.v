@@ -15,7 +15,8 @@
       [LN_TERMS] = 20): for [|z| <= 0.0218], [|ln(1 + z) - L(z)| <=
       2^-114 |L(z)|], [L(z) = z - z^2 Q(z)], [Q(z) = sum_{m=2}^{20}
       (-z)^(m-2)/m]; [ln_series_tail]: the tail is at most [ζ^20/21 |z| /
-      (1 - ζ)] (the chapter writes [ζ^20/21 |z|], false for [z < 0]).
+      (1 - ζ)] (without [1/(1 - ζ)], the chapter's first wording, it is
+      false for [z < 0]).
     - [sin_series] (sine kernel of step S2 of Algorithm K, [SIN_TERMS] =
       14): for [|r| <= 0.7854] (above [π/4 + 2.6·10^-17]), [|sin r - S(r)|
       <= 2^-122 |sin r|], [S(r) = r - r^3 Q_s(r^2)], [Q_s = sum_{m=1}^{14}
@@ -368,7 +369,7 @@ Lemma zeta_bounds : 0 <= ZETA < 1.
 Proof. unfold ZETA; lra. Qed.
 
 (** The chapter's intermediate step, with the factor [1/(1 - ζ)] that the
-    case [z < 0] needs (without it the step is false; see the README). *)
+    case [z < 0] needs (without it the step is false for [z < 0]). *)
 Theorem ln_series_tail z : Rabs z <= ZETA ->
   Rabs (ln (1 + z) - ln_L LN_TERMS z) <= LN_TAIL * ZETA ^ LN_TERMS / INR (S LN_TERMS) * Rabs z.
 Proof.

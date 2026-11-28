@@ -96,7 +96,7 @@ expm1-bound-0.75|rocq/Taylor.v|s/^Definition EXPM1_K := \/ 2 ^ 114\./Definition 
 expm1-terms-12|rocq/Taylor.v|s/^Definition EXPM1_TERMS := 13%nat\./Definition EXPM1_TERMS := 12%nat./|exp_m1 series (M1): one term fewer (m up to 12)
 ln-bound-2^-115|rocq/Taylor.v|s/^Definition LN_K := \/ 2 ^ 114\./Definition LN_K := \/ 2 ^ 115./|ln series (L4): claims 2^-115 |L| instead of 2^-114 |L|
 ln-terms-19|rocq/Taylor.v|s/^Definition LN_TERMS := 20%nat\./Definition LN_TERMS := 19%nat./|ln series (L4): one term fewer (m up to 19)
-ln-tail-1|rocq/Taylor.v|s/^Definition LN_TAIL := \/ (1 - ZETA)\./Definition LN_TAIL := 1./|ln tail as the chapter writes it, zeta^20 over 21 times |z| (false for z < 0)
+ln-tail-1|rocq/Taylor.v|s/^Definition LN_TAIL := \/ (1 - ZETA)\./Definition LN_TAIL := 1./|ln tail without the factor 1/(1 - zeta), as the chapter first wrote it (false for z < 0)
 sin-bound-2^-123|rocq/Taylor.v|s/^Definition SIN_K := \/ 2 ^ 122\./Definition SIN_K := \/ 2 ^ 123./|sine kernel (S2): claims 2^-123 |sin r| instead of 2^-122 |sin r|
 sin-terms-13|rocq/Taylor.v|s/^Definition SIN_TERMS := 14%nat\./Definition SIN_TERMS := 13%nat./|sine kernel (S2): one term fewer (m up to 13)
 sinhalf-bound-0.9e-3|rocq/Taylor.v|s/^Definition SIN_HALF_K := \/ 1000 \* \/ 2 ^ 106\./Definition SIN_HALF_K := 9 \/ 10000 * \/ 2 ^ 106./|sin(r over 2) in the cosine kernel: claims 0.9e-3 u^2 instead of 1e-3 u^2

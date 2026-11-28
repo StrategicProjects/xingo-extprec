@@ -9,6 +9,12 @@ version may change the public API.
 
 ### Documentation
 
+* Chapter 11.11, Theorem L: the remainder of the series of `ln` after
+  `m = 20` is bounded by `ζ²⁰/(21(1 − ζ))·|z|`, not `ζ²⁰/21·|z|` (false for
+  `z < 0`, where the tail does not alternate), as found by the
+  machine-checked proof (`proofs/rocq/Taylor.v`). The final `2⁻¹¹⁴|L|` and
+  the bound `6.7` of `ln` are unchanged.
+
 * Machine-checked proofs (issue
   [#2](https://github.com/StrategicProjects/xingo-extprec/issues/2)):
   the directory `proofs/` of the repository (not in the package) holds
