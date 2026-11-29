@@ -42,6 +42,18 @@
 //!     arithmetic, `δ ← (n + 3)u / (1 − 2(n + 3)u)` and `β ← ((δ e + 3η/u)
 //!     (1 + 8u))`.
 //!
+//! *The scalar reference runs C2 by blocks of `W`.* Elements `jW, …, jW +
+//! W − 1` go to lanes `0, …, W − 1`, block after block, then the `n mod W`
+//! left over to lanes `0, 1, …`: each lane receives the same terms in the
+//! same order as with `k = i mod W`, and the lanes do not interact before
+//! C3, so the bits are those of C2 as written. The reason is speed, not
+//! numerics: with the lane a constant of the loop body the twelve
+//! accumulators stay in registers; with the computed `i mod W` the compiler
+//! kept them in memory, and whether that loop was then inlined into the
+//! caller — a decision of thin LTO that moved with unrelated commits —
+//! decided whether `sum2` with `n = 8` took 1.8 or 3.6 ns per element on an
+//! Apple M2 (task SS9, xingo-extprec#9).
+//!
 //! **Algorithm B (double-double BLAS: `dot`, `dot_mixed`, `axpy`,
 //! `gemm_sub`).**
 //!
@@ -335,21 +347,38 @@ pub(crate) mod reference {
         }
     }
 
-    /// Steps C1–C2 of `sum2`.
+    /// Steps C1–C2 of `sum2`, by blocks of `W` (the chapter, after
+    /// Algorithm C).
     pub(crate) fn sum2(x: &[f64]) -> Compensated {
         let mut acc = Compensated::default();
-        for (i, &xi) in x.iter().enumerate() {
-            acc.push(i, xi, 0.0);
+        let (blocks, rest) = x.as_chunks::<LANES>();
+        for block in blocks {
+            for (k, &xi) in block.iter().enumerate() {
+                acc.push(k, xi, 0.0);
+            }
+        }
+        for (k, &xi) in rest.iter().enumerate() {
+            acc.push(k, xi, 0.0);
         }
         acc
     }
 
-    /// Steps C1–C2 of `dot2` and `dot2_err`.
+    /// Steps C1–C2 of `dot2` and `dot2_err`, by blocks of `W` (as
+    /// [`sum2`]).
     pub(crate) fn dot2(x: &[f64], y: &[f64]) -> Compensated {
+        debug_assert_eq!(x.len(), y.len(), "dot2: the lengths differ");
         let mut acc = Compensated::default();
-        for (i, (&xi, &yi)) in x.iter().zip(y).enumerate() {
+        let (bx, rx) = x.as_chunks::<LANES>();
+        let (by, ry) = y.as_chunks::<LANES>();
+        for (block_x, block_y) in bx.iter().zip(by) {
+            for (k, (&xi, &yi)) in block_x.iter().zip(block_y).enumerate() {
+                let (h, r) = two_prod(xi, yi);
+                acc.push(k, h, r);
+            }
+        }
+        for (k, (&xi, &yi)) in rx.iter().zip(ry).enumerate() {
             let (h, r) = two_prod(xi, yi);
-            acc.push(i, h, r);
+            acc.push(k, h, r);
         }
         acc
     }
