@@ -5,7 +5,15 @@ All notable changes to `xingo-extprec` are recorded here. The format follows
 follows [Semantic Versioning](https://semver.org/); before 1.0, a minor
 version may change the public API.
 
-## [Unreleased]
+## [0.2.1] — 2026-11-29
+
+A probabilistic bound of the error for large general systems (not a
+certificate), three speed fixes of the kernels with the same bits
+(the AVX2 solves of `DdDense`, the scalar `sum2`/`dot2`, the explicit NEON
+of the compensated kernels), and machine-checked proofs of part of the
+error analysis. Only additions and fixes with the same bits: a patch
+release of the 0.2 line, still on `xingo-sparse` `>=0.6.0, <0.7.0` (0.6.1
+included).
 
 ### Added
 
@@ -28,7 +36,13 @@ version may change the public API.
   gives the same draws in every call. The anti-concentration bound uses
   Ball's cube-slicing theorem (cited); `AntiConcentration::PaleyZygmund`
   uses only what the chapter proves, at about 70 samples. Reviewed
-  independently (task FE4R).
+  independently (task FE4R). Measured: no false bound against exact
+  rationals on about 1 600 small systems (κ up to 10¹⁴, Hilbert and
+  Vandermonde up to order 12, spoiled solves, 200 singular matrices);
+  bounded on 77 of the 83 Netlib KKT matrices that factorize, with no
+  violation on the 53 that have a rigorous reference; 0.10 s at
+  `n = 10⁴` on a random sparse family, where `forward_error_bound` takes
+  81 s. Nothing existing changes.
 
 ### Fixed
 
@@ -37,46 +51,98 @@ version may change the public API.
   closure left out of line, compiled without the target features, so each
   AVX2 intrinsic in it was a function call; the whole solves of
   `SupernodalLdl<DoubleDouble, DdDense>` were 1.4–2.0× *slower* than with
-  `NaiveDense`. The closure is now `#[inline(always)]`: on a shared Xeon
-  E5-2699 v4 they are 1.6–3.7× faster than with `NaiveDense` (2.4–7× faster
-  than before). Same bits; NEON and the scalar build unchanged (issue
+  `NaiveDense`. The backward solve now receives the dot product as a type
+  (an internal trait, `#[inline(always)]`), with no closure on the path
+  into `pulp`'s `vectorize`: on a shared Xeon E5-2699 v4 the solves take
+  0.14–0.41× the time of 0.2.0 (dense 200: 2.02 → 0.29 ms) and are faster
+  than with `NaiveDense`. Same bits; the scalar build compiles to the same
+  code (issue
   [#8](https://github.com/StrategicProjects/xingo-extprec/issues/8)).
+* `kernels::sum2` and `kernels::dot2`, scalar build (the reference that
+  also runs where there is no SIMD backend): step C2 runs by blocks of `W`
+  lanes, so the lane is a constant and the accumulators stay in registers
+  whether or not the compiler inlines the kernel. Since a change of the
+  inlining decision of thin LTO on aarch64 (2026-11-15) `sum2` at `n = 8`
+  took 2× its earlier time there. Each lane receives the same terms in the same
+  order: same bits (hash of 301 000 vectors with cancellation, ±0,
+  subnormals, values near Ω, ±∞, NaN). Apple M2 Pro, ns per element (loaded
+  machine, minimum per run): `sum2` 3.64 → 1.06 at `n = 8`, 1.30 → 0.43 at
+  `n = 1 024`; `dot2` 2.34 → 1.02 and 1.39 → 0.53; `dot2_err` 2.20 → 1.38
+  and 1.38 → 0.53. Shared Xeon: `sum2` 7.52 → 4.73 and 4.23 → 1.90;
+  `dot2` and `dot2_err` within its noise (issue
+  [#9](https://github.com/StrategicProjects/xingo-extprec/issues/9)).
+* Explicit NEON kernels (`simd` on aarch64): each half of the quad of a
+  double-double accumulator is held in one `float64x2_t`, so the back end
+  no longer splits it into four `f64` with two `zip` per iteration. Same
+  bits (the hash above, and 88 400 double-double cases of `dot`,
+  `dot_mixed`, `axpy` and `gemm_sub`, on the `scalar`, `neon` and `avx2`
+  backends). Apple M2 Pro, load-gated, 5 interleaved rounds, time over the
+  NEON kernels of 0.2.0: `sum2` 0.89×, 0.59×, 0.50× at `n` = 8, 64, 1 024; `dot2`
+  0.92×, 0.72×, 0.59×; `dot2_err` 0.82×, 0.59×, 0.49×; `dot`,
+  `dot_mixed`, `gemm_sub` 0.97–1.00×; **`axpy` 1.01–1.015×, 1.0–1.5 %
+  slower** (accepted). The AVX2 code is unchanged, instruction by
+  instruction (issue
+  [#9](https://github.com/StrategicProjects/xingo-extprec/issues/9)).
+
+### Compatibility
+
+* The dependency stays `xingo-sparse` `>=0.6.0, <0.7.0`: this crate uses
+  nothing that 0.6.1 adds, and it was tested against both 0.6.0 (from
+  crates.io) and 0.6.1. It asks for it with `default-features = false`, so
+  the feature `simd` of `xingo-sparse` 0.6.1 does not come in through
+  this crate.
+* No bit of any result changes: the operations, the kernels, the
+  elementary functions, `residual`, `residual_csc`, `residual_of_dd`,
+  `activity`, `polish`, `forward_error_bound` and `forward_error_bound_lu`
+  are those of 0.2.0 on every backend.
+
+Migration: none; code that builds with 0.2.0 builds with 0.2.1.
 
 ### Documentation
 
+* Machine-checked proofs (issue
+  [#2](https://github.com/StrategicProjects/xingo-extprec/issues/2)):
+  the directory `proofs/` of the repository (**not in the package**)
+  holds Rocq + Flocq proofs, with Gappa certificates and the Coq Interval
+  tactic, rechecked by `proofs/check.sh` (which also requires that the
+  mutated proofs fail) and by a CI job of the mirror. The tools are
+  verification material, not dependencies. Proved by the machine, in
+  binary64 with subnormals on the safe range: the bounds `3u²` of `dd²`
+  and of `dd / f64`, `2u²` of `dd · f64` and `(25/8) u²` of `√dd` (the
+  constants of `ERROR_BOUNDS`, unchanged); the evaluation of `β` in step
+  C5 of `dot2_err`; Lemma S (a tiny addend to a double-double) and Lemma
+  L6 (`e ln 2`) of Chapter 11.11; the remainders of the truncated series
+  of `exp`, `exp_m1`, `ln`, `sin`, `atan` on the intervals of the chapter
+  (the remainders only: not the evaluation of the polynomials in
+  double-double, nor the argument reductions); the tables of Chapter
+  11.11 (every entry within `u²(1 + u)` of its value; statements
+  generated from `tables.rs` and compared with it; not that each entry is
+  the nearest double-double, which the bit-for-bit test checks). **Still
+  on paper:** `dd + f64`, `dd + dd`, `dd · dd`, `dd / dd` in binary64
+  (they rest on the proofs of Muller & Rideau 2022, with an unlimited
+  exponent range), the rules C1–C4 and Lemma H, the final theorems of the
+  elementary functions, Theorem R (Payne–Hanek) and Lemma D, and the
+  correspondence between the Rust code and the transcribed algorithms
+  (by review and by the exact tests).
+* Chapter 11.2, the README and the page cite the formal proofs of the
+  literature exactly (Muller & Rideau 2022, Table 1, doi:10.1145/3484514;
+  Lefèvre et al. 2023, doi:10.1145/3568672: `√dd`) and say what the proofs
+  here add (binary64 with subnormals). Chapter 11.2 now says that the FMA
+  of step 2 of `dd²` and `dd · f64` can underflow in the safe range (the
+  bounds hold all the same).
 * Chapter 11.11, Theorem L: the remainder of the series of `ln` after
   `m = 20` is bounded by `ζ²⁰/(21(1 − ζ))·|z|`, not `ζ²⁰/21·|z|` (false for
   `z < 0`, where the tail does not alternate), as found by the
   machine-checked proof (`proofs/rocq/Taylor.v`). The final `2⁻¹¹⁴|L|` and
-  the bound `6.7` of `ln` are unchanged.
-
-* Machine-checked proofs (issue
-  [#2](https://github.com/StrategicProjects/xingo-extprec/issues/2)):
-  the directory `proofs/` of the repository (not in the package) holds
-  Rocq + Flocq proofs, with Gappa certificates, of the bound `3u²` of
-  `dd²`, of `3u²` for `dd / f64`, of `2u²` for `dd · f64` and of
-  `(25/8) u²` for `√dd` in binary64 on the safe range (the constants of
-  `ERROR_BOUNDS`, unchanged), and of the evaluation of `β` in step C5 of
-  `dot2_err`, and Lemma S of Chapter 11.11 (a tiny addend to a double-double), Lemma L6 (`e ln 2`, with a certified evaluation of `ln 2` by Coq Interval), and the remainders of the truncated series of Chapter 11.11 (`exp`, `exp_m1`, `ln`, `sin`, `atan`, on the intervals of the chapter; not the evaluation of the polynomials), and the tables of Chapter 11.11 (every entry within `u²(1 + u)` of its value, statements generated from `tables.rs` and compared with it), rechecked by `proofs/check.sh` and a CI job of its own.
-  Chapter 11.2, the README and the page now cite the formal proofs of the
-  literature exactly (Muller & Rideau 2022, Table 1, doi:10.1145/3484514:
-  the six operations other than `dd²` and `√dd`, in Coq with an unlimited
-  exponent range; Lefèvre et al. 2023, doi:10.1145/3568672: `√dd`), and
-  say what the proofs here add (binary64 with subnormals) and what rests on
-  those proofs only (`dd + f64`, `dd + dd`, `dd · dd`, `dd / dd`).
-  Chapter 11.2 now says that the FMA of step 2 of `dd²`
-  and `dd · f64` can underflow in the safe range (the bounds hold all the
-  same). No code changes.
-
+  the bound of `ln` are unchanged.
 * "Measured cost" in the README, the page and the "Cost" section of
   Chapter 11.11 measured again (issue
   [#7](https://github.com/StrategicProjects/xingo-extprec/issues/7)): an
   idle Apple M2 Pro, and the kernel and factorization rows on x86_64 with
   AVX2 (a shared Xeon E5-2699 v4) for the first time, three rounds of
-  `dd_bench` and `elementary_bench` each. On that Xeon the solves of
-  `DdDense` take 1.5–1.9× the time of the generic kernel's (recorded as a
-  limitation). The extra 2Sum of `dot2_err` (0.1.0) costs nothing
-  measurable (within 3 % of a build without it). No code changes.
+  `dd_bench` and `elementary_bench` each. The extra 2Sum of `dot2_err`
+  (0.1.0) costs nothing measurable (within 3 % of a build without it).
+  The rows of the kernels changed by the fixes above are annotated there.
 
 ## [0.2.0] — 2026-11-27
 
@@ -322,6 +388,7 @@ a guarantee, and its proof is the chapter's own (reviewed before release by
 an independent reviewer with 262 000 adversarial cases checked in exact
 arithmetic, no false bound found).
 
+[0.2.1]: https://github.com/StrategicProjects/xingo-extprec/releases/tag/v0.2.1
 [0.2.0]: https://github.com/StrategicProjects/xingo-extprec/releases/tag/v0.2.0
 [0.1.3]: https://github.com/StrategicProjects/xingo-extprec/releases/tag/v0.1.3
 [0.1.2]: https://github.com/StrategicProjects/xingo-extprec/releases/tag/v0.1.2

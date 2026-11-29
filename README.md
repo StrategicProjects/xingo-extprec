@@ -130,7 +130,7 @@ encloses the defect `P A Q − L U` entry by entry and needs one product
 `β` is below 1, which fails for most general sparse systems of order
 ≳ 200 (measured; see "Known limitations"); on `NotContracting`, fall back
 to `forward_error_bound`. Algorithm E″
-(`forward_error_bound_probabilistic`, unreleased) is for large general
+(`forward_error_bound_probabilistic`, since 0.2.1) is for large general
 systems and is **not a certificate**: from a fixed number of solves with
 random right-hand sides (34 with the defaults, whatever `n`) it bounds
 `‖A⁻¹‖₂` and the error, and the probability over the draws that it
@@ -315,8 +315,9 @@ double-double slice kernels; `Interval` with `+ − · /`, `sqrt`, `square`,
 `abs`, hull, intersection and the verified predicates; rigorous residual
 enclosures, polishing and rigorous bounds of the error of an approximate
 solution (Algorithm E, from transposed solves, and Algorithm E′, from the
-triangular factors of an LU) over the containers of `xingo-sparse`; the
-`DenseKernel` `DdDense`.
+triangular factors of an LU) over the containers of `xingo-sparse`, and a
+probabilistic one, not a certificate (Algorithm E″, from solves with random
+right-hand sides); the `DenseKernel` `DdDense`.
 
 Out, by decision: arbitrary precision; complex scalars; `f32`; a
 `QuadDouble` (the name is reserved; a basis that double-double does not
@@ -370,6 +371,18 @@ an `f64` (`x += 1.0`) for `DoubleDouble` (`Interval` has both); `floor`,
   bases of all 93 Netlib LPs; on dense test matrices it certified up to
   `κ(A) ≈ 10¹⁶` with refinement (`≈ 10¹⁴` without) — a measurement, not a
   guarantee in either direction.
+* **`forward_error_bound_probabilistic`.** Theorem E″ was reviewed
+  independently before release (the lemmas, the theorem and the
+  roundings): about 3.6 million runs in 9 families gave no false bound
+  outside the stated probability and no frequency above `δ̂`; in the
+  extreme direction of Ball's theorem the frequency comes within 1 % of
+  `δ̂`, so its constant `2√2` is tight. Against exact rationals (about
+  1 600 small systems, κ up to 10¹⁴, spoiled solves, 200 singular
+  matrices) and on 53 Netlib KKT matrices with a rigorous reference: no
+  false bound. The review also built an `A` of order 17 against the
+  default seed that comes out `Bounded` with a false bound: that is the
+  excluded hypothesis (an `A` chosen independently of the seed), stated
+  in the documentation.
 * **`forward_error_bound_lu`.** Theorem E′ was reviewed independently
   before release (proof valid, no counterexample). About 49 000 bounds on
   small systems were checked against exact rationals (factors of `Lu` with
@@ -389,7 +402,7 @@ an `f64` (`x += 1.0`) for `DoubleDouble` (`Interval` has both); `floor`,
 
 ## Known limitations
 
-What is still open in 0.2. The ones that can be closed have an issue.
+What is still open in 0.2.1. The ones that can be closed have an issue.
 
 1. **Most proofs are not machine-checked.** They are first-order analyses
    written in the chapters of the sources, reviewed and tested, not
@@ -435,7 +448,7 @@ What is still open in 0.2. The ones that can be closed have an issue.
    `nnz(L) + nnz(U)`: 9.4 s on one Netlib KKT matrix (maros-r7), 13 ms on
    another of order 16 525 (fit2p). For the general large case there is
    only a probabilistic bound, `forward_error_bound_probabilistic`
-   (unreleased): false with probability at most `δ̂` over its random
+   (since 0.2.1): false with probability at most `δ̂` over its random
    draws, under the model of an ideal generator and an `A` independent of
    the seed — not a certificate ([#4](https://github.com/StrategicProjects/xingo-extprec/issues/4)).
 5. **Costs on x86_64 were measured on a shared machine only** (the Xeon of
@@ -471,6 +484,24 @@ through a closure that the compiler kept out of line, compiled without
 AVX2 and FMA, so every vector instruction in it became a function call.
 The fix changes no bit of any result (step K8 of Chapter 11.7); NEON was
 not affected.
+
+Two more fixes of 0.2.1 change the kernel rows above, with the same bits.
+The scalar `sum2` and `dot2` keep their accumulators in registers
+(Chapter 11.5): on the M2 Pro, loaded, `sum2` went from 3.64 to 1.06 ns per
+element at `n = 8` and from 1.30 to 0.43 at `n = 1 024`, `dot2` from 2.34 to
+1.02 and from 1.39 to 0.53 (on the shared Xeon `sum2` 7.52 → 4.73 and
+4.23 → 1.90). The explicit NEON kernels hold each half of a double-double
+quad in one vector register (Chapter 11.6): measured on 2026-11-29 on the
+M2 Pro with a load gate (load average below 3 and no build running before
+each run, five interleaved rounds), against the NEON kernels of 0.2.0,
+`sum2` takes 0.89×, 0.59× and 0.50× the time at `n` = 8, 64 and 1 024,
+`dot2` 0.92×, 0.72×, 0.59×, `dot2_err` 0.82×, 0.59×, 0.49×; `dot`,
+`dot_mixed` and `gemm_sub` 0.97–1.00×; and `axpy` is **1.0–1.5 % slower**
+(1.011–1.015×), which was accepted. So the "SIMD over the scalar
+reference" rows of the M2 are those of 0.2.0: with both fixes the NEON
+and the scalar `sum2` are close at `n ≥ 64` (0.355 against 0.426 ns per
+element at `n = 1 024`, measured on a loaded machine), and so are
+`dot2_err` (0.529 against 0.529). The AVX2 kernels did not change.
 
 The extra 2Sum that 0.1.0 added to `dot2_err` (step C5 of Chapter 11.5,
 which tests the error term of the last 2Sum for overflow) costs
