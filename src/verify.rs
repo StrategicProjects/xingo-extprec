@@ -19,6 +19,12 @@
 //!    triangular factors `P A Q ≈ L U` and their comparison matrices, at
 //!    the cost of one product `L U` and a few triangular solves instead of
 //!    `n` solves (Theorem E′; its chapter follows this one).
+//! 5. *a probabilistic bound, for any large system* — Algorithm E″ (the
+//!    submodule `probabilistic`, [`forward_error_bound_probabilistic`];
+//!    provisional, task FE4) bounds the same error with a fixed number of
+//!    solves with random right-hand sides; the bound is false with a
+//!    probability at most `δ̂`, stated and proved (Theorem E″), not on no
+//!    run at all.
 //!
 //! Algorithm E bounds the error of **one** approximate solution of **one**
 //! square system with point data. Verified *solution sets* of interval
@@ -508,6 +514,12 @@ use crate::kernels;
 
 mod lu;
 pub use lu::{FactorBoundOptions, forward_error_bound_lu};
+
+mod probabilistic;
+pub use probabilistic::{
+    AntiConcentration, ProbabilisticBoundOptions, ProbabilisticErrorBound, ProbabilisticOutcome,
+    forward_error_bound_probabilistic,
+};
 
 /// What went wrong before any arithmetic. (`Display` and
 /// `core::error::Error` are implemented.)
