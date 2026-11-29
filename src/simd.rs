@@ -109,6 +109,21 @@
 //! `&[DoubleDouble]` as `&[f64]`; the compiler turns the gathers into
 //! shuffles.
 //!
+//! *How an [`X2`] quad is held.* `pulp`'s two-lane type is a plain struct of
+//! two `f64`, converted to the NEON vector around each operation. A quad
+//! carried from one iteration of a loop to the next — the lanes `p`, `s`,
+//! `e` of Algorithm V, the accumulator of W2 — was therefore split by the
+//! compiler into four scalar `f64`, and the back end paired them again
+//! into registers as `(p_0, p_2)` and `(p_1, p_3)`: two `zip` on the
+//! critical path of every iteration, which made `sum2` at `n ≥ 64` 1.6×
+//! slower on NEON than the scalar reference autovectorized (task SS9). So
+//! [`X2`] holds each half in the target's own vector type ([`Half`]:
+//! `float64x2_t` on `aarch64`), which the compiler keeps whole, and goes
+//! through `pulp`'s type only to call its operation: `pulp::cast` between
+//! the two is a bit copy (the `Pod` of `float64x2_t` is `bytemuck`'s, under
+//! its feature `aarch64_simd`, which `pulp` 0.22.3 enables). The operations
+//! — and so the bits — are those of `pulp`'s interface, as before.
+//!
 //! ## Invariants
 //! (K1) of Chapter 11.5, tested there against the reference on random and
 //!      exceptional inputs of every length `0..=67` and some large ones.
@@ -250,6 +265,16 @@ impl<S: Simd> Lanes for X4<S> {
     }
 }
 
+/// One half (two lanes) of an [`X2`] quad: the target's vector type, which
+/// the compiler keeps in one register across loop iterations (the chapter,
+/// "How an `X2` quad is held"). [`X2`] is built only on `aarch64`; on the
+/// other targets the generic code is type-checked over `[f64; 2]`.
+#[cfg(target_arch = "aarch64")]
+pub(crate) type Half = core::arch::aarch64::float64x2_t;
+/// See the `aarch64` definition.
+#[cfg(not(target_arch = "aarch64"))]
+pub(crate) type Half = [f64; 2];
+
 /// A quad in two two-lane registers of the backend `S` (NEON): lanes 0–1
 /// and lanes 2–3.
 #[derive(Clone, Copy, Debug)]
@@ -265,56 +290,88 @@ impl<S: Simd> X2<S> {
     }
 }
 
+impl<S: Simd> X2<S> {
+    /// `pulp`'s operation `f` on each half (a bit copy in and out).
+    #[inline(always)]
+    fn map2(a: [Half; 2], b: [Half; 2], f: impl Fn(S::f64s, S::f64s) -> S::f64s) -> [Half; 2] {
+        [
+            pulp::cast(f(pulp::cast(a[0]), pulp::cast(b[0]))),
+            pulp::cast(f(pulp::cast(a[1]), pulp::cast(b[1]))),
+        ]
+    }
+
+    /// `pulp`'s operation `f` on each half of one quad.
+    #[inline(always)]
+    fn map1(a: [Half; 2], f: impl Fn(S::f64s) -> S::f64s) -> [Half; 2] {
+        [
+            pulp::cast(f(pulp::cast(a[0]))),
+            pulp::cast(f(pulp::cast(a[1]))),
+        ]
+    }
+}
+
 impl<S: Simd> Lanes for X2<S> {
-    type V = [S::f64s; 2];
+    type V = [Half; 2];
 
     #[inline(always)]
     fn splat(self, x: f64) -> Self::V {
-        [self.0.splat_f64s(x); 2]
+        [pulp::cast(self.0.splat_f64s(x)); 2]
     }
+
     #[inline(always)]
     fn load(self, a: [f64; LANES]) -> Self::V {
         [pulp::cast([a[0], a[1]]), pulp::cast([a[2], a[3]])]
     }
+
     #[inline(always)]
     fn store(self, v: Self::V) -> [f64; LANES] {
         let (lo, hi): ([f64; 2], [f64; 2]) = (pulp::cast(v[0]), pulp::cast(v[1]));
         [lo[0], lo[1], hi[0], hi[1]]
     }
+
     #[inline(always)]
     fn add(self, a: Self::V, b: Self::V) -> Self::V {
-        [self.0.add_f64s(a[0], b[0]), self.0.add_f64s(a[1], b[1])]
+        Self::map2(a, b, |x, y| self.0.add_f64s(x, y))
     }
+
     #[inline(always)]
     fn sub(self, a: Self::V, b: Self::V) -> Self::V {
-        [self.0.sub_f64s(a[0], b[0]), self.0.sub_f64s(a[1], b[1])]
+        Self::map2(a, b, |x, y| self.0.sub_f64s(x, y))
     }
+
     #[inline(always)]
     fn mul(self, a: Self::V, b: Self::V) -> Self::V {
-        [self.0.mul_f64s(a[0], b[0]), self.0.mul_f64s(a[1], b[1])]
+        Self::map2(a, b, |x, y| self.0.mul_f64s(x, y))
     }
+
     #[inline(always)]
     fn mul_add(self, a: Self::V, b: Self::V, c: Self::V) -> Self::V {
+        let s = self.0;
         [
-            self.0.mul_add_f64s(a[0], b[0], c[0]),
-            self.0.mul_add_f64s(a[1], b[1], c[1]),
+            pulp::cast(s.mul_add_f64s(pulp::cast(a[0]), pulp::cast(b[0]), pulp::cast(c[0]))),
+            pulp::cast(s.mul_add_f64s(pulp::cast(a[1]), pulp::cast(b[1]), pulp::cast(c[1]))),
         ]
     }
+
     #[inline(always)]
     fn neg(self, a: Self::V) -> Self::V {
-        [self.0.neg_f64s(a[0]), self.0.neg_f64s(a[1])]
+        Self::map1(a, |x| self.0.neg_f64s(x))
     }
+
     #[inline(always)]
     fn abs(self, a: Self::V) -> Self::V {
-        [self.0.abs_f64s(a[0]), self.0.abs_f64s(a[1])]
+        Self::map1(a, |x| self.0.abs_f64s(x))
     }
+
     #[inline(always)]
     fn all_finite(self, a: Self::V, b: Self::V) -> bool {
         // x − x is +0 for a finite x and NaN otherwise.
         let s = self.0;
-        let z0 = s.add_f64s(s.sub_f64s(a[0], a[0]), s.sub_f64s(b[0], b[0]));
-        let z1 = s.add_f64s(s.sub_f64s(a[1], a[1]), s.sub_f64s(b[1], b[1]));
-        s.reduce_sum_f64s(s.add_f64s(z0, z1)) == 0.0
+        let half = |a: Half, b: Half| {
+            let (a, b): (S::f64s, S::f64s) = (pulp::cast(a), pulp::cast(b));
+            s.add_f64s(s.sub_f64s(a, a), s.sub_f64s(b, b))
+        };
+        s.reduce_sum_f64s(s.add_f64s(half(a[0], b[0]), half(a[1], b[1]))) == 0.0
     }
 }
 
