@@ -945,12 +945,24 @@ fn dimensions_options_and_non_finite_data() {
         assert!(!b.is_bounded() || b.norm_inf.is_finite());
         b.outcome
     };
-    for (k, d) in [(0, 0.5), (4, 0.0), (4, 1.0), (4, f64::NAN), (4, -1.0)] {
+    // `δ < 2⁻⁶⁴` is refused: the seed has 64 bits (review FE4R, C5).
+    let below = f64::from_bits((1023 - 65) << 52);
+    for (k, d) in [
+        (0, 0.5),
+        (4, 0.0),
+        (4, 1.0),
+        (4, f64::NAN),
+        (4, -1.0),
+        (64, below),
+    ] {
         let mut o = def;
         o.samples = k;
         o.failure_probability = d;
         assert_eq!(outcome(&r, &o, false), InvalidOptions, "k = {k}, δ = {d}");
     }
+    let mut o = def;
+    o.failure_probability = f64::from_bits((1023 - 64) << 52);
+    assert_eq!(outcome(&r, &o, false), Bounded, "δ = 2⁻⁶⁴ is allowed");
     let mut o = def;
     o.anti_concentration = AntiConcentration::PaleyZygmund;
     assert_eq!(

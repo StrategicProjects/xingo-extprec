@@ -118,7 +118,7 @@
 //! E″0. \[Checks.\] `A` satisfies the invariants of its type, else a
 //!      **panic** in every build (as in E′0). `A` square and `[r]` of its
 //!      order, else `VerifyError::Dimension`. If `k = 0` or `δ` is not in
-//!      `(0, 1)`: *invalid options*. If some `[r_i]` is empty: *not finite*.
+//!      `[2⁻⁶⁴, 1)`: *invalid options*. If some `[r_i]` is empty: *not finite*.
 //!      If `n = 0`: bounded, every bound `0`, `μ = 0`, `δ̂ = 0`, no solve.
 //! E″1. \[Threshold.\] `η̂ ← △(√n · 2⁻⁵³)`; `P̂(t) ← sup(p̂(t)ᵏ)` in
 //!      `Interval`, `p̂(t)` the formula of Lemma A evaluated in `Interval`
@@ -491,6 +491,9 @@ fn failure_bound(t: f64, eta: f64, k: usize, form: AntiConcentration) -> f64 {
     let p =
         Interval::new(p.inf().max(0.0), upper(p.sup()).min(1.0)).unwrap_or(Interval::point(1.0));
     let mut acc = Interval::point(1.0);
+    if p.sup() >= 1.0 {
+        return 1.0; // pᵏ ≤ 1, and `k` may be large
+    }
     for _ in 0..k {
         acc *= p;
         if acc.sup() == 0.0 {
@@ -632,7 +635,8 @@ pub fn forward_error_bound_probabilistic(
     let n = a.n_rows();
     dimension(n, r.len())?;
     let delta = opts.failure_probability;
-    if opts.samples == 0 || !(delta > 0.0 && delta < 1.0) {
+    // `2⁻⁶⁴`: the seed has 64 bits (the chapter, "The seed").
+    if opts.samples == 0 || !(delta >= f64::from_bits((1023 - 64) << 52) && delta < 1.0) {
         return Ok(ProbabilisticErrorBound::refused(InvalidOptions, n, 0.0, 0));
     }
     if r.iter().any(|x| x.is_empty()) {
@@ -806,6 +810,20 @@ mod tests {
             AntiConcentration::PaleyZygmund,
         );
         assert!(t > 0.0 && d <= opts.failure_probability, "t = {t}, δ̂ = {d}");
+    }
+
+    #[test]
+    fn a_certain_failure_returns_at_once() {
+        // `p = 1`: no `k` multiplications (review FE4R, C6); this would
+        // take hours without the early exit.
+        assert_eq!(
+            failure_bound(0.5, 0.0, usize::MAX, AntiConcentration::PaleyZygmund),
+            1.0
+        );
+        assert_eq!(
+            failure_bound(0.9, 0.0, usize::MAX, AntiConcentration::Ball),
+            1.0
+        );
     }
 
     #[test]
