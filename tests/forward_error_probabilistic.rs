@@ -767,6 +767,99 @@ fn calibration_the_failure_frequency_is_below_delta_hat_and_not_zero() {
     assert!(freq > 0.0 && freq < delta_hat);
 }
 
+/// The same calibration with an adversarial solve that spends the residual
+/// budget: it returns `A⁻¹(z − s)` with `s = ±min(|z₁|, 0.95 t) e₁`, so that
+/// `‖s‖₂` is close to `t` and `|y₁|` is as small as the residual allows.
+/// The bound must still fail at a frequency below `δ̂` (Lemma W does not
+/// care how `y` was obtained); a version that forgot `ν` in `t − ν` would
+/// fail with `|z₁| < 1.95 t`, about `0.69 > δ̂`.
+#[test]
+fn calibration_with_a_solve_that_spends_the_residual_budget() {
+    let n = 5;
+    let eps = f64::from_bits((1023 - 20) << 52);
+    let mut a = Dense {
+        n,
+        a: vec![0.0; n * n],
+    };
+    for i in 0..n {
+        a.a[i * n + i] = if i == 0 { eps } else { 1.0 };
+    }
+    let m = a.csr();
+    let r = vec![Interval::ZERO; n];
+    let mut opts = ProbabilisticBoundOptions::default();
+    opts.samples = 1;
+    opts.failure_probability = 0.5;
+    opts.refine = false;
+    opts.first_order_correction = false;
+    let runs = 4000;
+    let (mut false_mu, mut delta_hat, mut t) = (0, 0.0, 0.0);
+    for seed in 0..runs {
+        opts.seed = seed;
+        // `t` of the previous run is that of this one (it depends on `n`
+        // and the options only); the first run uses a safe guess.
+        let budget = if t > 0.0 { 0.95 * t } else { 0.1 };
+        let mut solve = |z: &mut [f64]| {
+            let s1 = z[0].signum() * z[0].abs().min(budget);
+            z[0] = (z[0] - s1) / eps;
+        };
+        let pb = forward_error_bound_probabilistic(&m, &r, &mut solve, &opts).expect("dims");
+        assert!(pb.is_bounded(), "{pb:?}");
+        (delta_hat, t) = (pb.failure_probability, pb.threshold);
+        if pb.inverse_norm_2 < 1.0 / eps {
+            false_mu += 1;
+        }
+    }
+    let freq = f64::from(false_mu) / runs as f64;
+    println!("adversarial: δ̂ = {delta_hat}, frequency of a false μ = {freq}");
+    assert!(
+        freq > 0.0 && freq < delta_hat,
+        "frequency {freq}, δ̂ = {delta_hat}"
+    );
+}
+
+/// With a large `δ`, `μ` is close to `‖A⁻¹‖₂` and the norms that enter
+/// the bound must be 2-norms: `A = I` of order 64, `r = 𝟙`, so `e = 𝟙`
+/// and `‖e‖₂ = 8` exactly. `μ ≈ ‖z‖₂/t ≈ 7` here, so a bound that used
+/// `‖r‖∞` (or `‖r − A d‖∞`) would be false; the correction is
+/// deliberately poor (the second solve returns half the answer).
+#[test]
+fn the_norms_of_the_residuals_are_two_norms() {
+    let n = 64;
+    let mut a = Dense {
+        n,
+        a: vec![0.0; n * n],
+    };
+    for i in 0..n {
+        a.a[i * n + i] = 1.0;
+    }
+    let m = a.csr();
+    let r = vec![Interval::point(1.0); n];
+    let mut opts = ProbabilisticBoundOptions::default();
+    opts.samples = 1;
+    opts.failure_probability = 0.9;
+    opts.refine = false;
+    for correct in [false, true] {
+        opts.first_order_correction = correct;
+        let mut calls = 0;
+        let mut solve = |z: &mut [f64]| {
+            calls += 1;
+            if calls == 2 {
+                for v in z.iter_mut() {
+                    *v *= 0.5;
+                }
+            }
+        };
+        let pb = forward_error_bound_probabilistic(&m, &r, &mut solve, &opts).expect("dims");
+        assert!(pb.is_bounded(), "{pb:?}");
+        assert!(pb.inverse_norm_2 < 8.0, "the test needs μ < 8: {pb:?}");
+        assert!(
+            pb.norm_2 >= 8.0 && pb.norm_inf >= 1.0,
+            "correction {correct}: {pb:?}"
+        );
+        assert!(pb.componentwise.iter().all(|&c| c >= 1.0));
+    }
+}
+
 #[test]
 fn the_empty_system_is_bounded() {
     let a = CsrMatrix::from_raw_parts(0, vec![0], vec![], vec![]).expect("empty");
