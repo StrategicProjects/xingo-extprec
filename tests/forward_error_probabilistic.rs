@@ -860,6 +860,39 @@ fn the_norms_of_the_residuals_are_two_norms() {
     }
 }
 
+/// Regression (review FE4R, C1): `‖A⁻¹‖₂` near `2¹⁰²⁴ t` makes the quotient
+/// `μ_i` overflow; it used to reach `Interval::point(+∞)`, a panic in every
+/// build. Now *not finite*.
+#[test]
+fn an_overflowing_inverse_norm_is_not_finite_not_a_panic() {
+    for a in [
+        Dense {
+            n: 1,
+            a: vec![1e-308],
+        },
+        Dense {
+            n: 1,
+            a: vec![f64::MIN_POSITIVE],
+        },
+        Dense {
+            n: 2,
+            a: vec![4e-308, 0.0, 0.0, 1.0],
+        },
+    ] {
+        let m = a.csr();
+        let lu = DenseLu::new(&a);
+        let r = vec![Interval::point(1.0); a.n];
+        for refine in [false, true] {
+            let mut o = ProbabilisticBoundOptions::default();
+            o.refine = refine;
+            let pb =
+                forward_error_bound_probabilistic(&m, &r, &mut |s| lu.solve(s), &o).expect("dims");
+            assert_eq!(pb.outcome, ProbabilisticOutcome::NotFinite, "{a:?}: {pb:?}");
+            check(&pb, None, "overflow").unwrap_or_else(|s| panic!("{s}"));
+        }
+    }
+}
+
 #[test]
 fn the_empty_system_is_bounded() {
     let a = CsrMatrix::from_raw_parts(0, vec![0], vec![], vec![]).expect("empty");

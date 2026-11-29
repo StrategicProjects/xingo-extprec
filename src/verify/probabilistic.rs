@@ -135,7 +135,9 @@
 //!      `[s] ← residual_of_dd(A, y, z)` (Algorithm V, `[s_j] ∋ (A y − z)_j`);
 //!      `ν_i ← N₂(mag [s])`, `ω_i ← N₂(△(|h_j| + |ℓ_j|))` (`N₂` below). If
 //!      `ν_i` or `ω_i` is not finite: *not finite*. If not `ν_i < t`:
-//!      *residual too large*, stop. `μ_i ← sup([ω_i] / ([t] − [ν_i]))`.
+//!      *residual too large*, stop. `μ_i ← sup([ω_i] / ([t] − [ν_i]))`;
+//!      if `μ_i` is not finite (the quotient overflows: `‖A⁻¹‖₂` near or
+//!      above `2¹⁰²⁴ t`, e.g. `A = [10⁻³⁰⁸]`): *not finite*.
 //! E″3. \[Correction, optional.\] If `first_order_correction` and every
 //!      `mid([r_j])` is finite: `d ← solve(mid [r])`, refined as in E″2 when
 //!      `refine` (with `mid [r]` for `z`); if a component is not finite, `d ←
@@ -701,6 +703,10 @@ fn bound(
         }
         let mu_i =
             upper((Interval::point(omega) / (Interval::point(t) - Interval::point(nu))).sup());
+        if !mu_i.is_finite() {
+            // `Interval::point(μ)` below panics on `+∞` (review FE4R, C1).
+            return Ok(ProbabilisticErrorBound::refused(NotFinite, n, t, solves));
+        }
         mu = mu.max(mu_i);
     }
     // E″3.
