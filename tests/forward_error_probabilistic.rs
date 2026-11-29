@@ -903,7 +903,7 @@ fn an_overflowing_inverse_norm_is_not_finite_not_a_panic() {
 #[test]
 fn calibration_in_the_extreme_direction_of_ball() {
     let sigma = f64::from_bits((1023 - 20) << 52);
-    let (p, q) = ((1.0 + sigma) / 2.0, (1.0 - sigma) / 2.0); // exact
+    let (p, q) = (0.5 + 0.5 * sigma, 0.5 - 0.5 * sigma); // exact: σ = 2⁻²⁰
     let a = Dense {
         n: 2,
         a: vec![p, q, q, p],
