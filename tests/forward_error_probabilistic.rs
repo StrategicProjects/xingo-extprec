@@ -893,6 +893,52 @@ fn an_overflowing_inverse_norm_is_not_finite_not_a_panic() {
     }
 }
 
+/// Calibration in the extreme direction of Ball's theorem (review FE4R,
+/// C8): `A = [[(1+σ)/2, (1−σ)/2], [(1−σ)/2, (1+σ)/2]]`, `σ = 2⁻²⁰`, has
+/// `u = (1, −1)/√2`, where the density of `uᵀc` is `√2` at `0` — the
+/// constant of (A1) is attained. With `k = 1`, `δ = 0.3`, a false `μ` has
+/// probability `P(|uᵀz| < t) ≈ 2√2 t − 2t² ≈ 0.2775`, just below `δ̂`. A
+/// constant `2` in place of `2√2` would give `t = 0.15` and `≈ 0.379 > δ̂`:
+/// caught here, but not by the calibration with `u = e₁` (density 1).
+#[test]
+fn calibration_in_the_extreme_direction_of_ball() {
+    let sigma = f64::from_bits((1023 - 20) << 52);
+    let (p, q) = ((1.0 + sigma) / 2.0, (1.0 - sigma) / 2.0); // exact
+    let a = Dense {
+        n: 2,
+        a: vec![p, q, q, p],
+    };
+    let m = a.csr();
+    let lu = DenseLu::new(&a);
+    let r = vec![Interval::ZERO; 2];
+    let mut opts = ProbabilisticBoundOptions::default();
+    opts.samples = 1;
+    opts.failure_probability = 0.3;
+    opts.refine = false;
+    let runs = 8000;
+    let (mut false_mu, mut delta_hat, mut t) = (0, 0.0, 0.0);
+    for seed in 0..runs {
+        opts.seed = seed;
+        let pb =
+            forward_error_bound_probabilistic(&m, &r, &mut |s| lu.solve(s), &opts).expect("dims");
+        assert!(pb.is_bounded(), "{pb:?}");
+        (delta_hat, t) = (pb.failure_probability, pb.threshold);
+        // ‖A⁻¹‖₂ = 1/σ exactly (eigenvalues 1 and σ).
+        if pb.inverse_norm_2 < 1.0 / sigma {
+            false_mu += 1;
+        }
+    }
+    let freq = f64::from(false_mu) / runs as f64;
+    let expected = 2.0 * core::f64::consts::SQRT_2 * t - 2.0 * t * t;
+    println!("Ball direction: t = {t}, δ̂ = {delta_hat}, frequency {freq}, expected {expected}");
+    // 8000 Bernoulli(0.2775): standard deviation ≈ 0.005.
+    assert!(
+        (freq - expected).abs() < 0.02,
+        "frequency {freq}, expected {expected}"
+    );
+    assert!(freq < delta_hat, "frequency {freq} ≥ δ̂ = {delta_hat}");
+}
+
 #[test]
 fn the_empty_system_is_bounded() {
     let a = CsrMatrix::from_raw_parts(0, vec![0], vec![], vec![]).expect("empty");
