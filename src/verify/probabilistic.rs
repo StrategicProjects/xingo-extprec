@@ -745,6 +745,7 @@ fn bound(
 }
 
 #[cfg(test)]
+#[allow(clippy::float_cmp)] // exact comparisons are the subject
 mod tests {
     use super::*;
 
@@ -802,7 +803,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::float_cmp)] // exact comparisons are the subject
     fn the_constant_is_an_upper_bound_of_root_two() {
         // SQRT_2² > 2 exactly: (s² − 2) by an exact product.
         let s = SQRT_2_UP;
