@@ -255,6 +255,17 @@ pub(crate) trait ColumnUpdate: Copy {
     fn column_sub(self, c: &mut [DoubleDouble], a: &[DoubleDouble], t: DoubleDouble);
 }
 
+/// The kernel `dot4` of step B4 carried by a type, for the backward solve
+/// of Chapter 11.7 (step K8). A trait and not a closure: a closure handed
+/// to code inside `pulp`'s `vectorize` can stay out of line, and is then
+/// compiled without the target features (task DD8). Implemented by the
+/// scalar [`reference::Reference`] and by the vectors of Chapter 11.6.
+#[cfg(feature = "sparse")]
+pub(crate) trait ColumnDot: Copy {
+    /// `Σ x_i ⊗ y_i`; `x` and `y` have the same length.
+    fn dot4(self, x: &[DoubleDouble], y: &[DoubleDouble]) -> DoubleDouble;
+}
+
 /// Step B3 with the blocks of the chapter: `c_ij ← c_ij ⊖ Σ_l a_il ⊗
 /// t(j, l)` for the `m × k` block `a` and the `m × n` block `c`
 /// (column-major), `l` increasing for each entry.
@@ -296,6 +307,8 @@ pub(crate) fn gemm_blocked<U: ColumnUpdate>(
 /// oracle of the SIMD versions (invariant K1) and the fallback of the
 /// dispatch (Algorithm X).
 pub(crate) mod reference {
+    #[cfg(feature = "sparse")]
+    use super::ColumnDot;
     use super::{ColumnUpdate, Compensated, LANES, gemm_blocked};
     use crate::dd::DoubleDouble;
     use crate::eft::two_prod;
@@ -311,6 +324,14 @@ pub(crate) mod reference {
             for (ci, &ai) in c.iter_mut().zip(a) {
                 *ci -= ai * t;
             }
+        }
+    }
+
+    #[cfg(feature = "sparse")]
+    impl ColumnDot for Reference {
+        #[inline]
+        fn dot4(self, x: &[DoubleDouble], y: &[DoubleDouble]) -> DoubleDouble {
+            dot4(x, y)
         }
     }
 

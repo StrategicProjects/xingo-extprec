@@ -138,9 +138,10 @@
 // `pulp` enables the target features (AVX2, FMA) for the code *inlined*
 // into `vectorize`: a kernel that is not inlined there would be compiled
 // without them. Every function of this module is on that path, and so is
-// every closure a caller hands to one inside `vectorize` (step K8 of
-// Chapter 11.7: an unmarked closure there stayed out of line, and on x86
-// each AVX2 intrinsic in it became a function call; task DD8).
+// every closure a caller hands to one inside `vectorize`: an unmarked
+// closure in step K8 of Chapter 11.7 stayed out of line, and on x86 each
+// AVX2 intrinsic in it became a function call (task DD8). That kernel now
+// travels as a type (`ColumnDot`), so no closure is left on the path.
 #![allow(clippy::inline_always)]
 // On a target with neither backend (s390x, wasm32, ...) `dispatch!` expands
 // to nothing, so the generic kernels are compiled (and type-checked) but
@@ -154,6 +155,8 @@ use pulp::Simd;
 
 use crate::dd::DoubleDouble;
 use crate::eft::two_prod;
+#[cfg(feature = "sparse")]
+use crate::kernels::ColumnDot;
 use crate::kernels::{ColumnUpdate, Compensated, LANES, reference};
 
 /// Four `f64` lanes and their arithmetic (invariant L1).
@@ -560,6 +563,15 @@ impl<L: Lanes> ColumnUpdate for L {
             }
         }
         reference::Reference.column_sub(tc, ta, t);
+    }
+}
+
+/// Step W2 for the backward solve of Chapter 11.7 (step K8).
+#[cfg(feature = "sparse")]
+impl<L: Lanes> ColumnDot for L {
+    #[inline(always)]
+    fn dot4(self, x: &[DoubleDouble], y: &[DoubleDouble]) -> DoubleDouble {
+        dot4(self, x, y)
     }
 }
 

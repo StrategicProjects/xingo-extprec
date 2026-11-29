@@ -45,14 +45,15 @@
 //!     `y_j ← y_j ⊖ (D(L[o..n_c, j], y[o..n_c]) ⊕ D(L[n_c.., j],
 //!     y[n_c..]))`, with `D` the kernel `dot4` of Chapter 11.5 (step B4)
 //!     on SIMD registers (step W2 of Chapter 11.6). The kernel reaches the
-//!     loop as a closure, and that closure is `#[inline(always)]` like
-//!     everything else inside `pulp`'s `vectorize` (Chapter 11.6, "The
-//!     vector arithmetic"): left out of line it is compiled without the
-//!     target features, and on x86 every AVX2 intrinsic in it becomes a
-//!     function call. Until task DD8 it was not marked, and K8 ran
-//!     2.1–3.5× *slower* than the generic loop on AVX2 (Xeon E5-2699 v4),
-//!     which made whole solves 1.5–1.9× slower than with `NaiveDense`. On
-//!     `aarch64` NEON is part of the base target, so nothing changed there.
+//!     loop as a type (`ColumnDot`), like the column update of K7, and its
+//!     method is `#[inline(always)]` like everything else inside `pulp`'s
+//!     `vectorize` (Chapter 11.6, "The vector arithmetic"). Until task DD8
+//!     it was an unmarked closure: left out of line it was compiled without
+//!     the target features, every AVX2 intrinsic in it became a function
+//!     call, and K8 ran 2.1–3.5× *slower* than the generic loop on AVX2
+//!     (Xeon E5-2699 v4), which made whole solves 1.5–1.9× slower than
+//!     with `NaiveDense`. On `aarch64` NEON is part of the base target, so
+//!     nothing changed there.
 //! K9. \[`solve_min_rows`.\] [`SOLVE_MIN_ROWS`]: the supernodes of
 //!     `SupernodalLdl` with at least that many rows are solved through
 //!     K7–K8 (step S0′ of Chapter 5.17), the others by the generic loops.
@@ -106,7 +107,7 @@ use xingo_sparse::{DenseBlock, DenseError, DenseKernel, Inertia, NaiveDense, Per
 
 use crate::dd::DoubleDouble;
 use crate::kernels::reference::Reference;
-use crate::kernels::{BLOCK_K, ColumnUpdate, dispatch, gemm_blocked};
+use crate::kernels::{BLOCK_K, ColumnDot, ColumnUpdate, dispatch, gemm_blocked};
 
 /// The dense kernel of `xingo-sparse` for double-double blocks, with the
 /// results of `NaiveDense` bit for bit (Chapter 11.7): `gemm_sub`,
@@ -260,18 +261,18 @@ fn solve_forward<U: ColumnUpdate>(
 /// Step K8, with the kernel `dot` of step B4.
 #[inline(always)] // into `pulp`'s `vectorize` (Chapter 11.6)
 #[allow(clippy::inline_always)]
-fn solve_backward(
+fn solve_backward<K: ColumnDot>(
+    kernel: K,
     l: &DenseBlock<DoubleDouble>,
     skip: &[bool],
     y: &mut [DoubleDouble],
-    dot: impl Fn(&[DoubleDouble], &[DoubleDouble]) -> DoubleDouble,
 ) {
     let (nr, nc) = (l.rows, l.cols);
     for j in (0..nc).rev() {
         let o = solve_offset(skip, j);
         let col = &l.data[j * nr..(j + 1) * nr];
-        let a = dot(&col[o..nc], &y[o..nc]);
-        let b = dot(&col[nc..], &y[nc..]);
+        let a = kernel.dot4(&col[o..nc], &y[o..nc]);
+        let b = kernel.dot4(&col[nc..], &y[nc..]);
         y[j] -= a + b;
     }
 }
@@ -391,14 +392,7 @@ impl DenseKernel<DoubleDouble> for DdDense {
         y: &mut [DoubleDouble],
     ) {
         check_solve(l, skip, y);
-        // Inlined, or it is compiled without the target features (step K8).
-        dispatch!(|lanes| solve_backward(
-            l,
-            skip,
-            y,
-            #[inline(always)]
-            |a, b| crate::simd::dot4(lanes, a, b)
-        ));
-        solve_backward(l, skip, y, crate::kernels::reference::dot4);
+        dispatch!(|lanes| solve_backward(lanes, l, skip, y));
+        solve_backward(Reference, l, skip, y);
     }
 }
