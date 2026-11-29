@@ -21,10 +21,11 @@
 //!    `n` solves (Theorem E′; its chapter follows this one).
 //! 5. *a probabilistic bound, for any large system* — Algorithm E″ (the
 //!    submodule `probabilistic`, [`forward_error_bound_probabilistic`];
-//!    provisional, task FE4) bounds the same error with a fixed number of
-//!    solves with random right-hand sides; the bound is false with a
-//!    probability at most `δ̂`, stated and proved (Theorem E″), not on no
-//!    run at all.
+//!    task FE4) bounds the same error with a fixed number of solves with
+//!    random right-hand sides. It is **not** a certificate:
+//!    the probability, over the draws, that it reports a bound and the
+//!    bound is false is at most `δ̂` (Theorem E″), under an ideal-generator
+//!    model and for an `A` chosen independently of the seed.
 //!
 //! Algorithm E bounds the error of **one** approximate solution of **one**
 //! square system with point data. Verified *solution sets* of interval

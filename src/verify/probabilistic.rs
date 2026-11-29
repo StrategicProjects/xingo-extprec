@@ -1,9 +1,8 @@
 //! # Chapter 11.10, continued — Algorithm E″: a probabilistic bound of the error by random solves
 //!
-//! **Provisional (task FE4, `xingo-extprec#4`).** The names of this module
-//! — the function, its options, its result and their fields — are
-//! placeholders until the maintainer chooses them; nothing that existed
-//! before uses this module.
+//! **Not a certificate.** Unlike Algorithms E and E′, whose results hold on
+//! every run, the result of this chapter holds except on an event of small,
+//! stated probability (task FE4, `xingo-extprec#4`; review FE4R).
 //!
 //! ## Purpose
 //! Algorithm E (the parent chapter) proves a bound of `‖x̃ − A⁻¹b‖∞` with
@@ -25,7 +24,25 @@
 //! seeded pseudo-random generator, SplitMix64: an idealization, the one of
 //! every randomized algorithm; for one fixed seed there is no probability
 //! at all), and that `A` was not built against the seed (the default seed
-//! is public; pass a fresh one when that matters). An estimator of the
+//! is public; pass a fresh one when that matters). The probability is
+//! **joint**: `P(bounded and false) ≤ δ̂`, not `P(false | bounded)`; for a
+//! singular `A` every bounded result is false, and has probability at most
+//! `δ̂`.
+//!
+//! *The seed.* The same seed gives the same draws in every call. So an `A`
+//! built knowing the seed can defeat the bound on every run (for `n > k`,
+//! take its smallest singular direction orthogonal to the `k` draws; review
+//! FE4R built one of order 17 against the default seed: bounded with `μ =
+//! 21.4` where `‖A⁻¹‖₂ ≥ 1.07 · 10⁹`), and a sequence of calls whose
+//! matrices depend on the outcomes of earlier calls with the same seed is
+//! not covered — not even by a union bound, since the matrices are then
+//! not independent of the draws. Calls with distinct fresh seeds are
+//! independent in the model, so the probability that some of `m` such calls
+//! is bounded and false is at most `m δ̂` (union bound); seeds `s` and `s + 0x9E37_79B9_7F4A_7C15`
+//! give the same stream shifted by one output, so derive seeds otherwise.
+//! `δ < 2⁻⁶⁴` is refused (*invalid options*): the draws are a function of
+//! a 64-bit seed, and a probability below `2⁻⁶⁴` would be a statement
+//! about the ideal model only. An estimator of the
 //! norm of `A⁻¹` (Hager, Higham) gives a *lower* bound of what it
 //! estimates, with no probability attached; this is an *upper* bound with
 //! one.
@@ -260,10 +277,16 @@
 //!
 //! ## References
 //! K. Ball, "Cube slicing in ℝⁿ", Proc. Amer. Math. Soc. 97 (1986) 465–473
-//! — central sections of the unit cube have volume at most `√2`; **cited
-//! from memory, not reread** (the publisher's PDF did not download); used
-//! only by (A1). Brunn's concavity principle (any text on the
-//! Brunn–Minkowski inequality). R. E. A. C. Paley & A. Zygmund (1932) for
+//! — central sections of the unit cube have volume at most `√2`; used only
+//! by (A1). The original was not read (the publisher's site refuses
+//! automated downloads); the statement was checked, in review FE4R,
+//! against two later papers that quote it with the same normalization: J.
+//! Melbourne & C. Roberto, arXiv:2109.03946, Theorem 1 (`C_n = [−½, ½]ⁿ`,
+//! every unit `a` and every `t`: `|C_n ∩ {⟨x, a⟩ = t}|_{n−1} ≤ √2`), and
+//! G. Livshyts, G. Paouris & P. Pivovarov, arXiv:1507.07949, §1 (the
+//! density of `⟨X, θ⟩`, `X` uniform on `[−½, ½]ⁿ`, is at most `√2`).
+//! Brunn's concavity principle (any text on the Brunn–Minkowski
+//! inequality). R. E. A. C. Paley & A. Zygmund (1932) for
 //! the second-moment inequality, reproved above. N. Halko, P.-G. Martinsson
 //! & J. A. Tropp, "Finding structure with randomness", SIAM Review 53
 //! (2011), §4.3 — the same device (`‖B‖ ≤ 10√(2/π) max_i ‖B ω_i‖` with
@@ -274,8 +297,8 @@
 //! bounds) — cited from memory. G. L. Steele, D. Lea & C. H. Flood, "Fast
 //! splittable pseudorandom number generators", OOPSLA 2014 (SplitMix64).
 //! The proofs of Lemmas W, A (except Ball's theorem) and of Theorem E″ are
-//! this chapter's, from (K2), (V1) and (I1)–(I3) only; they have not been
-//! reviewed independently yet.
+//! this chapter's, from (K2), (V1) and (I1)–(I3) only; reviewed
+//! independently in task FE4R.
 
 use xingo_sparse::CsrMatrix;
 
@@ -285,7 +308,6 @@ use crate::interval::{Interval, add_up, div_up, mul_up};
 
 /// Which form of Lemma A (Chapter 11.10, Algorithm E″) bounds the
 /// probability that one sample is nearly orthogonal to the worst direction.
-/// Provisional name (task FE4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AntiConcentration {
@@ -300,20 +322,27 @@ pub enum AntiConcentration {
 
 /// The parameters of Algorithm E″ (Chapter 11.10, "Algorithm E″").
 /// `#[non_exhaustive]`: build it from [`ProbabilisticBoundOptions::default`]
-/// and set the fields. Provisional names (task FE4).
+/// and set the fields.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct ProbabilisticBoundOptions {
     /// `k`, the number of random right-hand sides (default 16).
     pub samples: usize,
-    /// `δ`, the largest probability of a false bound accepted, in `(0, 1)`
-    /// (default `2⁻⁴⁰ ≈ 9.1 · 10⁻¹³`). The bound reports the `δ̂ ≤ δ` it
-    /// actually proves.
+    /// `δ`, the largest probability of a false bound accepted, in `[2⁻⁶⁴,
+    /// 1)` (default `2⁻⁴⁰ ≈ 9.1 · 10⁻¹³`). The bound reports the `δ̂ ≤ δ`
+    /// it actually proves. Below `2⁻⁶⁴` the options are invalid: the draws
+    /// are a function of a 64-bit seed.
     pub failure_probability: f64,
     /// The seed of the generator of the right-hand sides (default a fixed
     /// constant, so that runs are reproducible). The probability is over
     /// the seed: when `A` might have been built against the default, pass
-    /// a fresh one.
+    /// a fresh one. The same seed gives the same draws in every call: an
+    /// `A` whose smallest singular direction is orthogonal to the `k`
+    /// draws of the default seed (computable by anyone, for `n > k`) gets
+    /// a false bound on every run; and a sequence of calls whose matrices
+    /// depend on earlier outcomes is not covered by the theorem unless
+    /// each call has its own fresh seed. Seeds `s` and `s +
+    /// 0x9E37_79B9_7F4A_7C15` give the same stream shifted by one output.
     pub seed: u64,
     /// Refine each solve once in double-double (one more solve each;
     /// default `true`).
@@ -338,25 +367,29 @@ impl Default for ProbabilisticBoundOptions {
     }
 }
 
-/// Why Algorithm E″ stopped. Provisional names (task FE4).
+/// Why Algorithm E″ stopped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ProbabilisticOutcome {
-    /// The bounds hold except with probability at most
-    /// [`ProbabilisticErrorBound::failure_probability`] (Theorem E″).
+    /// The bounds were reported. The probability, over the draws, of the
+    /// event "reported **and** false" is at most
+    /// [`ProbabilisticErrorBound::failure_probability`] (Theorem E″); this
+    /// is not the probability that a bound already reported is false (for
+    /// a singular `A` every reported bound is false, and such a report has
+    /// probability at most `δ̂`).
     Bounded,
     /// Some sample had `‖A y − z‖₂ ≥ t`: the solve is not accurate enough
     /// for `A` (or `A` is singular, or the solve is not one of `A`).
     ResidualTooLarge,
     /// A solve, a residual enclosure or a bound was not finite.
     NotFinite,
-    /// `samples = 0`, `failure_probability` outside `(0, 1)`, or no
+    /// `samples = 0`, `failure_probability` outside `[2⁻⁶⁴, 1)`, or no
     /// threshold `t > 0` reaches it with this many samples.
     InvalidOptions,
 }
 
 /// The outcome of Algorithm E″. **A probabilistic bound**: see
-/// [`forward_error_bound_probabilistic`]. Provisional names (task FE4).
+/// [`forward_error_bound_probabilistic`].
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct ProbabilisticErrorBound {
@@ -370,9 +403,13 @@ pub struct ProbabilisticErrorBound {
     pub componentwise: Vec<f64>,
     /// `μ ≥ ‖A⁻¹‖₂` (`+∞` unless bounded).
     pub inverse_norm_2: f64,
-    /// `δ̂`: the probability, over the draws, that the bounds are false is
-    /// at most this (`≤` the `δ` asked for; `0` for `n = 0`; `1` when not
-    /// bounded — no claim).
+    /// `δ̂`: the probability, over the draws, that the outcome is
+    /// [`ProbabilisticOutcome::Bounded`] **and** some bound is false is at
+    /// most this — a joint probability, not one conditional on the outcome
+    /// (`≤` the `δ` asked for; `0` for `n = 0`; `1` when not bounded — no
+    /// claim). For a singular `A` every bounded result is false. The `δ`
+    /// asked for must be at least `2⁻⁶⁴`
+    /// ([`ProbabilisticBoundOptions::failure_probability`]).
     pub failure_probability: f64,
     /// `t`, the threshold of step E″1 (`0` when it was not reached).
     pub threshold: f64,
@@ -589,7 +626,10 @@ fn abs_up(y: DoubleDouble) -> f64 {
 /// run. It assumes ideal random draws (the generator is SplitMix64, seeded)
 /// and an `A` not built against the seed. In exchange it costs `2k + 2`
 /// solves by default (`k = 16`: 34), whatever `n`, against `n` to `2n` for
-/// [`super::forward_error_bound`]. Provisional name (task FE4).
+/// [`super::forward_error_bound`]. The probability is joint, not
+/// conditional on the outcome, and repeating with fresh seeds until a call
+/// is bounded costs `m δ̂` after `m` calls (union bound); see
+/// [`ProbabilisticBoundOptions::seed`] for what the seed implies.
 ///
 /// ```
 /// use xingo_extprec::verify::{
