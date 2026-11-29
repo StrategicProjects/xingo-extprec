@@ -1045,7 +1045,8 @@ fn campaign_small() {
 }
 
 /// A sparse random system of order `n` (about `d` entries per row, a full
-/// diagonal), the LU of `xingo-sparse`, `x̃ = FTRAN(b)`.
+/// diagonal; within `band` of it, cyclically, when `band > 0`), the LU of
+/// `xingo-sparse`, `x̃ = FTRAN(b)`.
 struct Large {
     m: CsrMatrix<f64>,
     lu: Lu<f64>,
@@ -1053,14 +1054,22 @@ struct Large {
     x: Vec<f64>,
 }
 
-fn large(n: usize, d: f64, rng: &mut Rng) -> Option<Large> {
+fn large(n: usize, d: f64, band: usize, rng: &mut Rng) -> Option<Large> {
     let mut ptr = vec![0];
     let (mut idx, mut val) = (Vec::new(), Vec::new());
     for i in 0..n {
         let mut cols: Vec<u32> = vec![u32::try_from(i).expect("small")];
         let extra = (d * 2.0 * rng.unit()).round() as usize;
         for _ in 0..extra {
-            cols.push(u32::try_from(rng.next() % n as u64).expect("small"));
+            // `band = 0`: anywhere; otherwise within `band` of the diagonal
+            // (low fill, so that large orders factorize).
+            let j = if band == 0 {
+                rng.next() % n as u64
+            } else {
+                let off = rng.next() % (2 * band as u64 + 1);
+                (i as u64 + n as u64 + off - band as u64) % n as u64
+            };
+            cols.push(u32::try_from(j).expect("small"));
         }
         cols.sort_unstable();
         cols.dedup();
@@ -1097,13 +1106,17 @@ fn campaign_scaling() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(3000);
+    let band: usize = std::env::var("FE4_BAND")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     let mut rng = Rng(0x00FE_4003);
     println!(
         "| n | nnz(A) | nnz(L+U) | E″ outcome | E″ solves | E″ s | μ | ε_E″ | ε_E″/‖x̃ − x̂‖∞ | ε_E″ sem correção / ‖x̃ − x̂‖∞ | E′ | E solves | E s | ε_E/‖x̃ − x̂‖∞ |"
     );
     println!("|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|");
     for &n in &sizes {
-        let Some(mut s) = large(n, 3.0, &mut rng) else {
+        let Some(mut s) = large(n, 3.0, band, &mut rng) else {
             println!("| {n} | LU failed |");
             continue;
         };
