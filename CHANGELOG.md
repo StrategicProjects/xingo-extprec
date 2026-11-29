@@ -7,6 +7,29 @@ version may change the public API.
 
 ## [Unreleased]
 
+### Added
+
+* `verify::forward_error_bound_probabilistic(a, r, solve, &opts)` (issue
+  [#4](https://github.com/StrategicProjects/xingo-extprec/issues/4);
+  Algorithm E″, Theorem E″, Chapter 11.10 continued), with
+  `ProbabilisticBoundOptions`, `ProbabilisticErrorBound`,
+  `ProbabilisticOutcome` and `AntiConcentration`. It gives a
+  **probabilistic** bound of the error of an approximate solution of a
+  large square system, **not a certificate**. It solves with `k` random
+  right-hand sides on an exact grid (default `k = 16`: 34 solves with
+  refinement and correction, whatever `n`), encloses the residuals and
+  bounds `‖A⁻¹‖₂`, the 2- and ∞-norms of the error and each component.
+  The probability over the draws that the result is `Bounded` **and**
+  some bound is false is at most `failure_probability` (`δ̂ ≤ δ`, default
+  `δ = 2⁻⁴⁰`, `δ ≥ 2⁻⁶⁴` required), for every solve. That is a joint, not
+  a conditional, probability, and it holds only in the model of an ideal
+  generator (SplitMix64, seeded) and for an `A` chosen independently of
+  the seed. The default seed is a fixed public constant, and the same seed
+  gives the same draws in every call. The anti-concentration bound uses
+  Ball's cube-slicing theorem (cited); `AntiConcentration::PaleyZygmund`
+  uses only what the chapter proves, at about 70 samples. Reviewed
+  independently (task FE4R).
+
 ### Fixed
 
 * `DdDense`: on x86_64 with AVX2 the backward half of the supernode solve

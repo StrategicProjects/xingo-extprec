@@ -129,7 +129,16 @@ encloses the defect `P A Q − L U` entry by entry and needs one product
 `L U` and a few triangular solves. It certifies only when its contraction
 `β` is below 1, which fails for most general sparse systems of order
 ≳ 200 (measured; see "Known limitations"); on `NotContracting`, fall back
-to `forward_error_bound`.
+to `forward_error_bound`. Algorithm E″
+(`forward_error_bound_probabilistic`, unreleased) is for large general
+systems and is **not a certificate**: from a fixed number of solves with
+random right-hand sides (34 with the defaults, whatever `n`) it bounds
+`‖A⁻¹‖₂` and the error, and the probability over the draws that it
+reports a bound **and** the bound is false is at most a stated `δ̂`
+(default `2⁻⁴⁰`). That holds for any solve, but only in the model of an
+ideal generator and for an `A` chosen independently of the seed (the
+default seed is public, and the same seed gives the same draws in every
+call; Chapter 11.10, "Algorithm E″").
 
 ```rust
 use xingo_extprec::verify::{PolishOptions, PolishStop, norm_inf_bound, polish, residual, residual_of_dd};
@@ -424,8 +433,11 @@ What is still open in 0.2. The ones that can be closed have an issue.
    `f64` solution is the true error to six digits. Its cost is that of the
    product `L U` (the multiplications of the elimination), not linear in
    `nnz(L) + nnz(U)`: 9.4 s on one Netlib KKT matrix (maros-r7), 13 ms on
-   another of order 16 525 (fit2p). A bound for the general large case
-   is still open ([#4](https://github.com/StrategicProjects/xingo-extprec/issues/4)).
+   another of order 16 525 (fit2p). For the general large case there is
+   only a probabilistic bound, `forward_error_bound_probabilistic`
+   (unreleased): false with probability at most `δ̂` over its random
+   draws, under the model of an ideal generator and an `A` independent of
+   the seed — not a certificate ([#4](https://github.com/StrategicProjects/xingo-extprec/issues/4)).
 5. **Costs on x86_64 were measured on a shared machine only** (the Xeon of
    "Measured cost"); the idle figures are of an Apple M2 Pro.
 
