@@ -56,7 +56,7 @@ simd = ["dep:pulp"]
 # `TriangularFactors`, which exists since 0.6.0, and the tests use the
 # `Option` that `KktForm::expected_inertia` returns since 0.6.0. A range,
 # not a caret, to state the floor and the ceiling explicitly.
-xingo-sparse = { version = ">=0.6.0, <0.7.0", default-features = false, optional = true }
+xingo-sparse = { version = ">=0.6.0, <0.8.0", default-features = false, optional = true }
 # The version the workspace already locks (through faer). `x86-v3` is the
 # AVX2 + FMA token; `x86-v4` (AVX-512) is not used: the kernels have `W = 4`
 # lanes on every target (Chapter 11.5). MIT; its dependencies are MIT,
