@@ -265,7 +265,7 @@ worst error was 30 % of its declared bound.
 ## Features
 
 * `sparse` (default) — brings in [`xingo-sparse`](https://crates.io/crates/xingo-sparse)
-  0.6 (pure Rust, no dependency of its own with `default-features = false`,
+  0.6 or 0.7 (pure Rust, no dependency of its own with `default-features = false`,
   which is how this crate asks for it): `impl xingo_sparse::Real for
   DoubleDouble`, the dense kernel `DdDense` and the module `verify`.
 * `simd` (default) — the kernels on vector registers through
@@ -402,7 +402,7 @@ an `f64` (`x += 1.0`) for `DoubleDouble` (`Interval` has both); `floor`,
 
 ## Known limitations
 
-What is still open in 0.2.1. The ones that can be closed have an issue.
+What is still open in 0.2.2. The ones that can be closed have an issue.
 
 1. **Most proofs are not machine-checked.** They are first-order analyses
    written in the chapters of the sources, reviewed and tested, not

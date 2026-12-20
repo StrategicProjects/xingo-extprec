@@ -5,6 +5,18 @@ All notable changes to `xingo-extprec` are recorded here. The format follows
 follows [Semantic Versioning](https://semver.org/); before 1.0, a minor
 version may change the public API.
 
+## [0.2.2] — 2026-12-19
+
+Accepts `xingo-sparse` 0.7: the requirement goes from `>=0.6.0, <0.7.0` to
+`>=0.6.0, <0.8.0`. No change to the library (`src/` is that of 0.2.1) and
+the same bits; built and tested against `xingo-sparse` 0.6.3 and 0.7.0.
+
+### Changed
+
+* The optional dependency `xingo-sparse` (feature `sparse`) may be 0.6 or
+  0.7. With 0.7, `DoubleDouble` satisfies the new bounds of `Real`
+  (`Send + Sync`) and `DdDense` those of `DenseKernel` (`Sync`).
+
 ## [0.2.1] — 2026-11-29
 
 A probabilistic bound of the error for large general systems (not a
@@ -388,6 +400,7 @@ a guarantee, and its proof is the chapter's own (reviewed before release by
 an independent reviewer with 262 000 adversarial cases checked in exact
 arithmetic, no false bound found).
 
+[0.2.2]: https://github.com/StrategicProjects/xingo-extprec/releases/tag/v0.2.2
 [0.2.1]: https://github.com/StrategicProjects/xingo-extprec/releases/tag/v0.2.1
 [0.2.0]: https://github.com/StrategicProjects/xingo-extprec/releases/tag/v0.2.0
 [0.1.3]: https://github.com/StrategicProjects/xingo-extprec/releases/tag/v0.1.3
